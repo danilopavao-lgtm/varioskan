@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<!-- Sistema interno: não deve aparecer em busca. Robô nenhum faz login, então
+     o que ficava indexável era só a tela de entrada — mas não custa fechar. -->
+<meta name="robots" content="noindex, nofollow">
 <meta name="description" content="Sistema de reservas de equipamentos — Varioskan Lux, fluxos laminares e termocicladores (ICB II, sala 246A).">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#232320" media="(prefers-color-scheme: dark)">
@@ -11,9 +14,15 @@
 <meta name="format-detection" content="telephone=no">
 <title>Varioskan Lux — Reservas</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%236C3FC5'/><text y='72' x='50' text-anchor='middle' font-family='system-ui' font-weight='800' font-size='52' fill='white'>VL</text></svg>">
-<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<!-- Começa a resolver DNS e TLS destes domínios enquanto o HTML é lido -->
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
+<link rel="dns-prefetch" href="https://www.gstatic.com">
+
+<script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <style>
 :root{
   --purple:#6C3FC5;--purple-dark:#4B2A8C;--purple-light:#EDE8F9;
@@ -400,6 +409,14 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 
     <!-- ADMIN -->
     <div class="panel" id="panel-admin">
+      <div class="card" id="card-liberacao">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+          <strong style="font-size:14px"><svg class="ico ico-sm"><use href="#i-clock"/></svg> Acessos aguardando liberação</strong>
+          <span style="font-size:11px;color:var(--text2)" id="liberacao-count"></span>
+        </div>
+        <p style="font-size:12px;color:var(--text2);margin-bottom:10px">Pessoas com e-mail fora dos domínios liberados. Enquanto não forem aprovadas, não enxergam nenhuma reserva.</p>
+        <div id="admin-liberacao-list"></div>
+      </div>
       <div class="card">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
           <strong style="font-size:14px">Usuários</strong>
@@ -417,9 +434,9 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
       <div class="card">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
           <strong style="font-size:14px"><svg class="ico ico-sm"><use href="#i-sliders"/></svg> Limite de horas por usuário</strong>
-          <span style="font-size:11px;color:var(--text2)">${{new Date().toLocaleString('pt-BR',{month:'long',year:'numeric'})}}</span>
+          <span style="font-size:11px;color:var(--text2)" id="limites-mes"></span>
         </div>
-        <p style="font-size:12px;color:var(--text2);margin-bottom:10px">Limite padrão: ${DEFAULT_LIMIT}h/mês. Clique em "Ajustar" para definir limite individual.</p>
+        <p style="font-size:12px;color:var(--text2);margin-bottom:10px" id="limites-explica"></p>
         <div id="admin-limits-list"></div>
       </div>
       <div class="card">
@@ -435,6 +452,40 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
           <button class="btn btn-sm" onclick="exportCSV()"><svg class="ico ico-sm"><use href="#i-download"/></svg> CSV</button>
         </div>
         <div id="admin-bk-list"></div>
+      </div>
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+          <strong style="font-size:14px"><svg class="ico ico-sm"><use href="#i-trash"/></svg> Arquivar reservas antigas</strong>
+        </div>
+        <p style="font-size:12px;color:var(--text2);margin-bottom:10px;line-height:1.5">
+          Reserva de dois anos atrás guarda nome, laboratório e amostra de quem usou o
+          equipamento, e não serve para mais nada. O botão baixa o CSV delas antes de apagar —
+          o histórico fica com você, fora do banco.
+        </p>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <label style="font-size:12px;color:var(--text2)">Apagar reservas encerradas há mais de</label>
+          <select id="arq-meses" style="width:auto;padding:4px 8px;font-size:12px">
+            <option value="12">12 meses</option>
+            <option value="24" selected>24 meses</option>
+            <option value="36">36 meses</option>
+          </select>
+          <button class="btn btn-sm" onclick="arquivarAntigas()">Baixar CSV e apagar</button>
+        </div>
+        <div id="arq-resultado" style="margin-top:10px"></div>
+      </div>
+      <div class="card" id="card-telefones" style="display:none">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+          <strong style="font-size:14px"><svg class="ico ico-sm"><use href="#i-trash"/></svg> Telefones gravados</strong>
+        </div>
+        <p style="font-size:12px;color:var(--text2);margin-bottom:10px;line-height:1.5">
+          O campo de telefone foi retirado do sistema, mas as reservas feitas antes disso
+          ainda guardam o número. Este botão apaga esses números — o resto da reserva
+          continua intacto.
+        </p>
+        <button class="btn btn-sm" onclick="limparTelefones()">
+          Apagar os telefones de <span id="tel-quantos"></span> reserva(s)
+        </button>
+        <div id="tel-resultado" style="margin-top:10px"></div>
       </div>
     </div>
 
@@ -541,10 +592,6 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
         <input type="text" id="bk-lab" maxlength="60" placeholder="ex: Lab A, Lab B...">
       </div>
       <div class="field">
-        <label>Telefone para contato</label>
-        <input type="text" id="bk-phone" maxlength="20" placeholder="ex: (XX) XXXXX-XXXX">
-      </div>
-      <div class="field">
         <label>Observações</label>
         <textarea id="bk-notes" maxlength="500" placeholder="Detalhes, condições especiais..."></textarea>
       </div>
@@ -605,8 +652,17 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 
 <script>
 // ═══════════════════════════════════
-// CONFIG — SUBSTITUA PELAS CREDENCIAIS DO NOVO FIREBASE
+// CONFIGURAÇÃO
 // ═══════════════════════════════════
+// Estas credenciais apontam para o projeto Firebase onde ficam os
+// dados. Para passar o sistema para a conta do próprio laboratório,
+// troque este bloco pelo do projeto novo — o passo a passo está no
+// README, na seção "Instalar nas contas do laboratório".
+//
+// Estas chaves NÃO são segredo: o navegador de quem abre o site baixa
+// este arquivo inteiro. Quem protege o banco é o firestore.rules, que
+// roda no servidor do Google. Se o GitHub avisar "secret detected",
+// pode dispensar.
 const FIREBASE_CONFIG={
   apiKey:"AIzaSyCIfOYLCPz2Z_cUOOZTc-IHNR-1tr09_T8",
   authDomain:"rodrigo-lab-7117b.firebaseapp.com",
@@ -615,8 +671,49 @@ const FIREBASE_CONFIG={
   messagingSenderId:"446900743906",
   appId:"1:446900743906:web:699a998bf6bad9c329b8bb"
 };
-const ADMIN_EMAILS=['danilopavao@usp.br','rgalhard@usp.br'];
-const MAX_DAYS=2; // limite de dias consecutivos sem autorização (só Varioskan)
+// Administradores de partida. Precisa ser IGUAL à lista emailDeAdmin()
+// do firestore.rules — é o que permite ao responsável entrar já com
+// permissão no primeiro acesso. Ao trocar o responsável, altere nos dois.
+const ADMIN_EMAILS=['rgalhard@usp.br','danilopavao@usp.br'];
+
+// ── QUEM PODE ENTRAR ──────────────────────────────────────
+// O login é com conta Google, e qualquer pessoa do mundo tem uma. Sem
+// esta lista, qualquer um que achasse o endereço do site se cadastrava e
+// passava a ver a agenda inteira: nomes, e-mails, laboratórios, amostras
+// e o horário em que cada pessoa está no prédio.
+//
+// Quem tem e-mail de um destes domínios (ou de um subdomínio deles,
+// como ib.usp.br) entra direto. Qualquer outra pessoa é cadastrada mas
+// fica AGUARDANDO LIBERAÇÃO e não enxerga nada até um gestor aprovar —
+// é assim que colaborador de fora continua conseguindo acesso.
+//
+// Precisa combinar com a função dominioLiberado() do firestore.rules.
+// Só a regra do servidor vale; esta lista aqui é para a tela saber o
+// que dizer à pessoa.
+const DOMINIOS_LIBERADOS=['usp.br'];
+
+const dominioDe = email => String(email||'').toLowerCase().split('@')[1]||'';
+function dominioLiberado(email){
+  const d=dominioDe(email);
+  return DOMINIOS_LIBERADOS.some(x=>d===x||d.endsWith('.'+x));
+}
+// Entra sem precisar de aprovação
+const entraDireto = email => dominioLiberado(email)||ADMIN_EMAILS.includes(email);
+
+// Quem enxerga o sistema.
+//
+// O domínio liberado conta por si, e não só o campo "aprovado": os
+// cadastros que já existiam quando esta trava foi criada não têm esse
+// campo, e sem esta condição todo o laboratório seria mandado para a
+// fila de liberação no dia da atualização. É também exatamente o que a
+// função liberado() do firestore.rules faz — as duas precisam continuar
+// dizendo a mesma coisa.
+const estaLiberado = u =>
+  !!(u && (u.aprovado===true || u.isAdmin===true || dominioLiberado(u.email)));
+const MAX_DAYS=2;            // acima disso a tela avisa que é reserva longa
+const MAX_DIAS_RESERVA=30;   // acima disso o sistema recusa: é erro de digitação
+// Sem este teto, trocar 2026 por 2062 na data de fim cria uma reserva de
+// 36 anos que ocupa o equipamento para sempre na agenda de todo mundo.
 
 // ── EQUIPAMENTOS ──
 // hourLimit: se true, aplica limite mensal de horas por usuário
@@ -730,13 +827,49 @@ window.onload=async function(){
     });
   }catch(e){
     hide('loading-screen');
-    document.body.innerHTML=`<div style="padding:40px;font-family:sans-serif;color:#c00"><strong>Erro ao conectar:</strong><br>${e.message}</div>`;
+    document.body.textContent='';
+    const aviso=document.createElement('div');
+    aviso.style.cssText='padding:40px;font-family:sans-serif;color:#c00';
+    aviso.textContent='Erro ao conectar: '+(e&&e.message||'');
+    document.body.appendChild(aviso);
   }
 };
 
 // ═══════════════════════════════════
 // AUTH
 // ═══════════════════════════════════
+// O Firebase devolve os erros de login em inglês e em linguagem de
+// programador. Quem abre o sistema no celular precisa saber o que FAZER,
+// não o que aconteceu por dentro.
+function authErrorMessage(err){
+  const txt=String(err&&err.message||'');
+  const code=err&&err.code||'';
+
+  // O caso mais comum no laboratório: abrir o link por dentro do
+  // WhatsApp. O navegador embutido bloqueia o armazenamento que o login
+  // do Google usa, e a mensagem original não diz nada de útil.
+  if(/missing initial state|sessionStorage|storage-partitioned|web-storage-unsupported/i.test(txt)
+     || code==='auth/web-storage-unsupported')
+    return 'O navegador bloqueou o armazenamento que o login do Google precisa.<br><br>'
+      +'<strong>Se você abriu por um link do WhatsApp</strong>, toque nos três pontinhos '
+      +'no canto da tela e escolha <strong>&ldquo;Abrir no navegador&rdquo;</strong>.<br><br>'
+      +'Se não foi esse o caso, saia da navegação anônima ou libere os cookies para este site.';
+
+  const m={
+    'auth/popup-blocked':'O navegador bloqueou a janela de login. Permita pop-ups para este site e tente de novo.',
+    'auth/popup-closed-by-user':'',
+    'auth/cancelled-popup-request':'',
+    'auth/network-request-failed':'Erro de conexão. Verifique sua internet.',
+    'auth/unauthorized-domain':'Este endereço não está autorizado no Firebase. Avise o responsável pelo sistema.',
+    'auth/operation-not-supported-in-this-environment':
+      'O login não funciona abrindo o arquivo direto do computador. Use o endereço do site.',
+    'auth/api-key-not-valid':'As credenciais do sistema estão erradas. Avise o responsável.',
+    'auth/too-many-requests':'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.'
+  };
+  if(code in m) return m[code];
+  return 'Erro ao autenticar. '+esc(txt);
+}
+
 async function signInGoogle(){
   const btn=document.getElementById('google-btn');
   btn.textContent='Conectando...';btn.disabled=true;
@@ -746,8 +879,8 @@ async function signInGoogle(){
     await auth.signInWithPopup(p);
   }catch(err){
     btn.textContent='Entrar com Google';btn.disabled=false;
-    if(err.code!=='auth/popup-closed-by-user')
-      showEl('auth-error',`<div class="alert alert-danger">${err.message}</div>`);
+    const msg=authErrorMessage(err);
+    if(msg) showEl('auth-error',`<div class="alert alert-danger">${msg}</div>`);
   }
 }
 function logout(){
@@ -763,26 +896,54 @@ function logout(){
 async function loadOrCreateProfile(user){
   const ref=db.collection('users').doc(user.uid);
   const snap=await ref.get();
-  await loadUsers();
+  // Quem ainda não foi liberado não consegue ler a lista de usuários, e
+  // é esperado que esta chamada falhe para essas pessoas.
+  try{ await loadUsers(); }catch(e){ users=[]; }
   if(snap.exists){
     const d=snap.data();
     const isAdm=ADMIN_EMAILS.includes(user.email)||d.isAdmin;
-    if(isAdm&&!d.isAdmin)await ref.update({isAdmin:true});
+    if(isAdm&&!d.isAdmin){ try{ await ref.update({isAdmin:true}); }catch(e){} }
     currentUser={id:user.uid,...d,isAdmin:isAdm};
-    return false; // usuário existente — entra direto
+    if(!estaLiberado(currentUser)){ mostrarAguardando(); return true; }
+    return false; // usuário existente e liberado — entra direto
   }else{
-    // Novo usuário — mostra escolha de nome
+    // Novo usuário — mostra o cadastro
     const sug=user.displayName||user.email.split('@')[0];
     const inp=document.getElementById('picker-name');
     if(inp)inp.value=sug;
+    const aviso=document.getElementById('picker-liberacao');
+    if(aviso){
+      aviso.style.display=entraDireto(user.email)?'none':'block';
+      aviso.innerHTML=`<div class="alert alert-warn">${ico('clock','ico-sm')}
+        Seu e-mail não é de um domínio liberado automaticamente. O cadastro será
+        enviado para aprovação de um responsável, e você receberá acesso assim que
+        ele aprovar.</div>`;
+    }
     hide('login-screen');
     show('name-picker-screen');
     window._pendingProfile={
       uid:user.uid,
       email:user.email,
-      isAdmin:users.length===0||ADMIN_EMAILS.includes(user.email)
+      // Ninguém mais vira administrador só por ser o primeiro a entrar:
+      // numa instalação nova, bastava divulgar o link antes de o
+      // responsável fazer o primeiro acesso.
+      isAdmin:ADMIN_EMAILS.includes(user.email),
+      aprovado:entraDireto(user.email)
     };
     return true; // aguardando confirmName()
+  }
+}
+
+// Tela de espera: a pessoa está cadastrada mas ainda não foi liberada.
+// Enquanto isso ela não vê reserva nenhuma — e as regras do Firestore
+// garantem isso no servidor, não só aqui.
+function mostrarAguardando(){
+  hide('login-screen'); hide('app'); hide('name-picker-screen');
+  const el=document.getElementById('aguardando-screen');
+  if(el){
+    const quem=document.getElementById('aguardando-email');
+    if(quem) quem.textContent=currentUser?.email||'';
+    el.style.display='block';
   }
 }
 
@@ -802,15 +963,17 @@ async function confirmName(){
   btn.textContent='Entrando...';btn.disabled=true;
   try{
     const p=window._pendingProfile;
-    const profile={name,email:p.email,isAdmin:p.isAdmin,isExternal:false,lab:'',createdAt:new Date().toISOString()};
+    const profile={name,email:p.email,isAdmin:p.isAdmin,aprovado:p.aprovado,
+      isExternal:!dominioLiberado(p.email),lab:'',createdAt:new Date().toISOString()};
     await db.collection('users').doc(p.uid).set(profile);
     currentUser={id:p.uid,...profile};
-    await loadUsers();
     window._pendingProfile=null;
     hide('name-picker-screen');
+    if(!estaLiberado(currentUser)){ mostrarAguardando(); return; }
+    try{ await loadUsers(); }catch(e){ users=[]; }
     startApp();
   }catch(err){
-    errEl.innerHTML=`<div class="alert alert-danger">Erro: ${err.message}</div>`;
+    errEl.innerHTML=`<div class="alert alert-danger">Erro: ${esc(errMsg(err))}</div>`;
     errEl.style.display='block';
     btn.textContent='Confirmar e entrar';btn.disabled=false;
   }
@@ -845,19 +1008,23 @@ async function saveProfile(){
     await db.collection('users').doc(currentUser.id).update({name:newName,lab:newLab||''});
     // Renomeia reservas futuras (e de hoje) com o nome antigo
     if(oldName!==newName){
+      // Acerta o nome nas reservas que ainda vão acontecer. As antigas
+      // ficam com o nome da época, que é o certo para o histórico.
       const today=fmtDate(new Date());
-      const toRename=bookings.filter(b=>b.user===oldName&&b.endDate>=today);
+      const toRename=bookings.filter(b=>b.user===oldName&&b.endDate>=today).slice(0,200);
+      let falhas=0;
       for(const b of toRename){
-        try{ await db.collection('bookings').doc(b.id).update({user:newName}); }
-        catch(e){ console.warn('rename booking:',e); }
+        try{ await db.collection('bookings').doc(b.id).update({user:newName,uid:currentUser.id}); }
+        catch(e){ falhas++; console.warn('rename booking:',e); }
       }
+      if(falhas) toast(`${falhas} reserva(s) ficaram com o nome antigo`,'warn');
     }
     currentUser.name=newName;currentUser.lab=newLab;
     document.getElementById('top-name').textContent=newName+(newLab?` (${newLab})`:'');
     document.getElementById('top-avatar').textContent=initials(newName);
     hide('profile-modal');
   }catch(err){
-    errEl.innerHTML=`<div class="alert alert-danger">Erro: ${err.message}</div>`;
+    errEl.innerHTML=`<div class="alert alert-danger">Erro: ${esc(errMsg(err))}</div>`;
     errEl.style.display='block';
   }finally{
     btn.textContent='Salvar';btn.disabled=false;
@@ -933,36 +1100,76 @@ function currentMonth(){
   return `${n.getFullYear()}-${pad(n.getMonth()+1)}`;
 }
 
-function getUserHoursThisMonth(uid){
-  const ul=userLimits[uid];
-  if(!ul||!ul.months)return 0;
-  return ul.months[currentMonth()]||0;
+// Horas de uma reserva, em horas decimais
+function horasDaReserva(b){
+  const ini=new Date(b.startDate+'T'+pad(b.startHour||0)+':00');
+  const fim=new Date(b.endDate+'T'+pad(b.endHour||0)+':00');
+  const h=(fim-ini)/3600000;
+  return isFinite(h)&&h>0 ? h : 0;
+}
+
+// Quanto de uma reserva cai dentro de um mês ('YYYY-MM').
+// Uma reserva que começa em 30 de novembro e termina em 2 de dezembro
+// divide as horas entre os dois meses, em vez de jogar tudo no mês em
+// que foi criada.
+function horasNoMes(b, mes){
+  const ini=new Date(b.startDate+'T'+pad(b.startHour||0)+':00');
+  const fim=new Date(b.endDate+'T'+pad(b.endHour||0)+':00');
+  if(!isFinite(ini)||!isFinite(fim)||fim<=ini) return 0;
+  const [ano,m]=mes.split('-').map(Number);
+  if(!ano||!m) return 0;
+  const mesIni=new Date(ano,m-1,1);
+  const mesFim=new Date(ano,m,1);          // primeiro instante do mês seguinte
+  const a=Math.max(ini,mesIni), z=Math.min(fim,mesFim);
+  return z>a ? (z-a)/3600000 : 0;
+}
+
+// Horas que a pessoa usou no mês, SOMADAS DAS PRÓPRIAS RESERVAS.
+//
+// Antes este número vinha de um total guardado em userLimits, somado a
+// cada reserva nova. Ele só crescia: cancelar uma reserva não devolvia
+// as horas, encurtar não acertava a conta, e duas pessoas reservando ao
+// mesmo tempo perdiam uma a soma da outra, porque era ler-e-escrever
+// sem transação. Somar na hora resolve os três de uma vez, e as
+// reservas já estão todas em memória.
+//
+// Só conta o que pesa no limite: experimentos (não manutenção) em
+// equipamento com limite de horas, e que não estejam recusados.
+function getUserHoursThisMonth(uid, mes){
+  const alvo=mes||currentMonth();
+  const u=users.find(x=>x.id===uid);
+  const nome=u?u.name:null;
+  return bookings.reduce((total,b)=>{
+    if(b.bookingType==='manutencao') return total;
+    if(!eqInfo(b.equipment||'varioskan').hourLimit) return total;
+    // reservas antigas identificam o dono pelo nome; as novas trazem uid
+    const minha = b.uid ? b.uid===uid : (nome && b.user===nome);
+    if(!minha) return total;
+    return total + horasNoMes(b, alvo);
+  },0);
 }
 
 function getUserLimit(uid){
-  return userLimits[uid]?.limit||DEFAULT_LIMIT;
-}
-
-async function addHoursToUser(uid,hours){
-  const month=currentMonth();
-  const ref=db.collection('userLimits').doc(uid);
-  const snap=await ref.get();
-  if(snap.exists){
-    const cur=snap.data().months?.[month]||0;
-    await ref.update({[`months.${month}`]: cur+hours});
-  } else {
-    await ref.set({limit:DEFAULT_LIMIT, months:{[month]:hours}});
-  }
+  const l=userLimits[uid]?.limit;
+  return (typeof l==='number'&&l>0) ? l : DEFAULT_LIMIT;
 }
 
 async function setUserLimit(uid,name){
   const cur=getUserLimit(uid);
   const val=prompt(`Limite mensal de horas para ${name} (atual: ${cur}h):`,cur);
-  if(!val||isNaN(parseInt(val)))return;
-  const ref=db.collection('userLimits').doc(uid);
-  const snap=await ref.get();
-  if(snap.exists) await ref.update({limit:parseInt(val)});
-  else await ref.set({limit:parseInt(val),months:{}});
+  if(val===null)return;
+  const n=parseInt(val,10);
+  if(!isFinite(n)||n<=0||n>744){            // 744 h = um mês inteiro
+    alert('Informe um número de horas entre 1 e 744.');
+    return;
+  }
+  try{
+    // Só o limite fica guardado. As horas usadas são somadas das
+    // reservas toda vez que a tela precisa do número.
+    await withTimeout(db.collection('userLimits').doc(uid).set({limit:n},{merge:true}),
+                      10000,'ajustar o limite');
+    toast(`Limite de ${name}: ${n}h/mês`,'sliders');
+  }catch(err){ alert('Erro: '+errMsg(err)); }
 }
 
 async function approvePending(id){
@@ -1066,7 +1273,15 @@ function renderTimeline(){
   // For each column (day), build merged booking spans
   // Map: dayStr -> array of {booking, startH, endH (within this day)}
   const dayBookings={};
-  const eqBookings=bookings.filter(b=>(b.equipment||'varioskan')===currentEq);
+  // Só as reservas do equipamento selecionado QUE TOCAM esta semana.
+  // Sem este recorte, desenhar a agenda varria todas as reservas de
+  // todos os tempos, 24 vezes por dia da semana — e a agenda se
+  // redesenha a cada mudança no banco.
+  const semIni=fmtDate(days[0]), semFim=fmtDate(days[6]);
+  const eqBookings=bookings.filter(b=>
+    (b.equipment||'varioskan')===currentEq
+    && String(b.startDate||'')<=semFim
+    && String(b.endDate||'')>=semIni);
   days.forEach(d=>{
     const ds=fmtDate(d);
     dayBookings[ds]=[];
@@ -1103,7 +1318,7 @@ function renderTimeline(){
         cellContent+=`<div class="tg-booking-block ${cls}" 
           style="height:${heightPx}px;position:absolute;top:0;left:0;right:0;z-index:2;padding:3px 5px;overflow:hidden;border-radius:3px;cursor:pointer;line-height:1.3;font-size:10px"
           onclick="event.stopPropagation();openEdit('${b.id}')"
-          title="${esc(b.user)}${b.lab?' · '+b.lab:''} · ${getDuration(b)}${b.roomLightOff?' · LUZ DA SALA DESLIGADA':''}">
+          title="${esc(b.user)}${b.lab?' · '+esc(b.lab):''} · ${getDuration(b)}${b.roomLightOff?' · LUZ DA SALA DESLIGADA':''}">
           <strong>${label}</strong>
           ${span>1?`<br><span style="opacity:.7">${pad(startH)}h–${pad(endH)}h</span>`:''}
         </div>`;
@@ -1125,8 +1340,15 @@ function renderTimeline(){
   const grid=document.getElementById('timeline-grid');
   if(grid)grid.innerHTML=html;
 
-  // Prevent text selection during drag
-  document.getElementById('timeline-grid').addEventListener('selectstart',e=>e.preventDefault());
+  // Impede a seleção de texto enquanto se arrasta pela grade.
+  // O listener é registrado UMA vez: antes ele era adicionado a cada
+  // desenho da agenda, e a agenda se redesenha a cada mudança no banco —
+  // depois de uma manhã de uso eram centenas de listeners no mesmo
+  // elemento, todos fazendo a mesma coisa.
+  if(grid&&!grid.dataset.semSelecao){
+    grid.dataset.semSelecao='1';
+    grid.addEventListener('selectstart',e=>e.preventDefault());
+  }
 }
 
 // ── Drag to select multiple hours ──
@@ -1189,13 +1411,29 @@ document.addEventListener('mouseup',()=>{
   }
 });
 
+// Chave comparável de um instante: "2026-12-08" + "14" → "2026-12-0814".
+// Ordenar texto nesse formato dá o mesmo resultado que ordenar no tempo.
+function chaveInstante(data,hora){ return data+pad(hora); }
+
+// Fim da ocupação de uma reserva.
+//
+// Antes isto era `b.endHour||24`, e aí estava o problema: 0 é falso em
+// JavaScript, então quem reservava até as 00:00 do dia seguinte virava
+// "até as 24:00 DAQUELE dia" e bloqueava o dia de fim inteiro para os
+// outros. O teto de 24 existe para reservas antigas gravadas sem o
+// campo, e é só para elas que ele vale agora.
+function fimDaReserva(b){
+  const h = (b.endHour===null||b.endHour===undefined) ? 24 : b.endHour;
+  return chaveInstante(b.endDate,h);
+}
+function inicioDaReserva(b){
+  return chaveInstante(b.startDate, b.startHour||0);
+}
+
 function coversHour(b,dateStr,hour){
-  // A booking covers a date+hour if:
-  // startDate+startHour <= dateStr+hour < endDate+endHour
-  const bStart=b.startDate+pad(b.startHour||0);
-  const bEnd=b.endDate+pad(b.endHour||24);
-  const cell=dateStr+pad(hour);
-  return cell>=bStart&&cell<bEnd;
+  // Ocupa a célula se   início <= célula < fim
+  const cell=chaveInstante(dateStr,hour);
+  return cell>=inicioDaReserva(b)&&cell<fimDaReserva(b);
 }
 
 // ═══════════════════════════════════
@@ -1213,7 +1451,6 @@ function openNew(date,hour,endHour){
   document.getElementById('bk-protein').value='';
   document.getElementById('bk-read-type').value='';
   document.getElementById('bk-plate').value='';
-  document.getElementById('bk-phone').value=currentUser.phone||'';
   document.getElementById('bk-lab').value=currentUser.lab||'';
   const d=date||fmtDate(new Date());
   document.getElementById('bk-start-date').value=d;
@@ -1247,7 +1484,6 @@ function openEdit(id){
   document.getElementById('bk-read-type').value=b.readType||'';
   document.getElementById('bk-plate').value=b.plate||'';
   document.getElementById('bk-lab').value=b.lab||'';
-  document.getElementById('bk-phone').value=b.phone||'';
   setType(bookingType);
   populateUserSelect(b.user);
   updateDurationLabel();
@@ -1284,7 +1520,7 @@ function applyEqFields(){
 function populateUserSelect(sel){
   const s=document.getElementById('bk-user');
   const selUser=sel||currentUser.name;
-  s.innerHTML=users.map(u=>`<option value="${esc(u.name)}"${u.name===selUser?' selected':''}>${esc(u.name)}${u.lab?' ('+u.lab+')':''}</option>`).join('');
+  s.innerHTML=users.map(u=>`<option value="${esc(u.name)}"${u.name===selUser?' selected':''}>${esc(u.name)}${u.lab?' ('+esc(u.lab)+')':''}</option>`).join('');
   const lock=document.getElementById('bk-user-lock');
   if(!currentUser.isAdmin){s.value=currentUser.name;s.disabled=true;lock.style.display='block';}
   else{s.disabled=false;lock.style.display='none';}
@@ -1320,15 +1556,18 @@ function updateDurationLabel(){
 });
 
 function checkConflict(sd,sh,ed,eh,excId,eqId){
-  const newStart=sd+pad(sh);
-  const newEnd=ed+pad(eh);
+  const newStart=chaveInstante(sd,sh);
+  const newEnd=chaveInstante(ed,eh);
   for(const b of bookings){
     if(b.id===excId)continue;
     if((b.equipment||'varioskan')!==eqId)continue; // só conflita no mesmo equipamento
-    const bStart=b.startDate+pad(b.startHour||0);
-    const bEnd=b.endDate+pad(b.endHour||24);
+    const bStart=inicioDaReserva(b);
+    const bEnd=fimDaReserva(b);
+    // Dois intervalos se cruzam quando cada um começa antes de o outro
+    // terminar. Fim exclusivo: quem sai às 12h e quem entra às 12h não
+    // conflitam.
     if(newStart<bEnd&&newEnd>bStart)
-      return `Conflito com reserva de ${esc(b.user)}${b.lab?' ('+b.lab+')':''} no ${eqInfo(eqId).name}.`;
+      return `Conflito com reserva de ${esc(b.user)}${b.lab?' ('+esc(b.lab)+')':''} no ${esc(eqInfo(eqId).name)}.`;
   }
   return null;
 }
@@ -1342,7 +1581,6 @@ async function saveBooking(){
   const eh=parseInt(document.getElementById('bk-end-hour').value)||0;
   const user=document.getElementById('bk-user').value;
   const lab=document.getElementById('bk-lab').value.trim();
-  const phone=document.getElementById('bk-phone').value.trim();
   const notes=document.getElementById('bk-notes').value.trim();
   const protein=document.getElementById('bk-protein').value.trim();
   const readType=document.getElementById('bk-read-type').value;
@@ -1352,7 +1590,14 @@ async function saveBooking(){
   if(!lab){showConflict('Informe o laboratório.');return;}
   const newStart=new Date(sd+'T'+pad(sh)+':00');
   const newEnd=new Date(ed+'T'+pad(eh)+':00');
+  if(!isFinite(newStart)||!isFinite(newEnd)){showConflict('Datas inválidas.');return;}
   if(newEnd<=newStart){showConflict('Data/hora de fim deve ser após o início.');return;}
+  const diasDaReserva=(newEnd-newStart)/86400000;
+  if(diasDaReserva>MAX_DIAS_RESERVA){
+    showConflict(`Uma reserva não pode passar de ${MAX_DIAS_RESERVA} dias — esta tem `
+      +`${Math.round(diasDaReserva)}. Confira o ano das datas.`);
+    return;
+  }
 
   const conflict=checkConflict(sd,sh,ed,eh,editingId,eqId);
   if(conflict){showConflict(conflict);return;}
@@ -1385,7 +1630,11 @@ Deseja continuar?`)){return;}
   btn.textContent='Salvando...';btn.disabled=true;
   const _timeout=(p)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('Tempo esgotado. Verifique a conexão.')),12000))]);
   try{
-    const data={equipment:eqId,startDate:sd,startHour:sh,endDate:ed,endHour:eh,bookingType,user,lab,phone:phone||null,protein:eqI.expFields?(protein||null):null,readType:eqI.expFields?(readType||null):null,plate:eqI.expFields?(plate||null):null,uvOff:eqI.uvField?(document.getElementById('bk-uv-off')?.checked||false):null,roomLightOff:document.getElementById('bk-room-light-off')?.checked||false,notes:notes||null,pending:isPending,updatedAt:new Date().toISOString()};
+    const donoDaReserva=users.find(u=>u.name===user);
+    const data={equipment:eqId,startDate:sd,startHour:sh,endDate:ed,endHour:eh,bookingType,user,
+      // uid do dono: o nome pode mudar, o uid não. As reservas antigas
+      // não têm este campo e continuam sendo encontradas pelo nome.
+      uid:donoDaReserva?donoDaReserva.id:(currentUser?.id||null),lab,protein:eqI.expFields?(protein||null):null,readType:eqI.expFields?(readType||null):null,plate:eqI.expFields?(plate||null):null,uvOff:eqI.uvField?(document.getElementById('bk-uv-off')?.checked||false):null,roomLightOff:document.getElementById('bk-room-light-off')?.checked||false,notes:notes||null,pending:isPending,updatedAt:new Date().toISOString()};
     if(editingId){
       await _timeout(db.collection('bookings').doc(editingId).update(data));
       _acao='Reserva atualizada';
@@ -1396,15 +1645,6 @@ Deseja continuar?`)){return;}
       if(bookingType==='experimento'&&eqId==='varioskan'){
         await incrementUsage();
       }
-      if(bookingType==='experimento'&&eqI.hourLimit){
-        const bUser=users.find(u=>u.name===user);
-        if(bUser){
-          const newStart=new Date(sd+'T'+pad(sh)+':00');
-          const newEnd=new Date(ed+'T'+pad(eh)+':00');
-          const newHours=(newEnd-newStart)/3600000;
-          await addHoursToUser(bUser.id,newHours);
-        }
-      }
     }
     closeModal();
     if(_acao) toast(_acao, _acao.includes('aguardando')?'clock':'check');
@@ -1414,7 +1654,11 @@ Deseja continuar?`)){return;}
 
 async function deleteBooking(){
   if(!editingId)return;
-  if(!confirm('Excluir reserva? Esta ação não pode ser desfeita.'))return;
+  const alvo=bookings.find(b=>b.id===editingId);
+  const deOutraPessoa = alvo && alvo.user!==currentUser?.name;
+  if(!confirm(deOutraPessoa
+      ? `Excluir a reserva de ${alvo.user}?\n\nEla não é sua. A exclusão fica registrada com o seu nome, e a pessoa não é avisada automaticamente — avise você.`
+      : 'Excluir reserva? Esta ação não pode ser desfeita.'))return;
   const btn=document.getElementById('del-btn');
   const orig=btn.innerHTML;
   btn.textContent='Excluindo...';btn.disabled=true;
@@ -1423,6 +1667,20 @@ async function deleteBooking(){
       db.collection('bookings').doc(editingId).delete(),
       new Promise((_,rej)=>setTimeout(()=>rej(new Error('Tempo esgotado. Verifique a conexão.')),10000))
     ]);
+    // Rastro: excluir reserva de outra pessoa não pode ser anônimo.
+    // Sem isto, uma reserva simplesmente some e ninguém sabe quem apagou.
+    if(deOutraPessoa){
+      try{
+        await db.collection('log').add({
+          acao:'exclusao-de-reserva',
+          porNome:currentUser.name, porUid:currentUser.id,
+          donoDaReserva:alvo.user||null,
+          equipamento:alvo.equipment||null,
+          quando:`${alvo.startDate} ${pad(alvo.startHour||0)}h`,
+          em:new Date().toISOString()
+        });
+      }catch(e){ console.warn('log:',e); }
+    }
     closeModal();
     toast('Reserva excluída','trash');
   }catch(err){
@@ -1472,7 +1730,7 @@ function renderReservas(){
   const fl=document.getElementById('f-lab');
   const curL=fl.value;
   const labs=new Set(bookings.map(b=>b.lab).filter(Boolean));
-  fl.innerHTML='<option value="">Todos os laboratórios</option>'+[...labs].sort().map(l=>`<option value="${l}"${l===curL?' selected':''}>${l}</option>`).join('');
+  fl.innerHTML='<option value="">Todos os laboratórios</option>'+[...labs].sort().map(l=>`<option value="${esc(l)}"${l===curL?' selected':''}>${esc(l)}</option>`).join('');
 
   const eF=document.getElementById('f-eq')?.value||'';
   let bks=[...bookings].sort((a,b)=>(b.startDate+pad(b.startHour||0)).localeCompare(a.startDate+pad(a.startHour||0)));
@@ -1498,7 +1756,7 @@ function renderReservas(){
         <span style="font-size:12px;font-weight:600;margin-left:auto">${fmtBR(b.startDate)} ${pad(b.startHour||0)}h → ${fmtBR(b.endDate)} ${pad(b.endHour||0)}h</span>
       </div>
       ${b.protein?`<div style="margin-bottom:3px"><span style="font-size:11px;background:var(--teal-light);color:var(--teal);padding:2px 7px;border-radius:4px">${ico('flask','ico-xs')} ${esc(b.protein)}</span></div>`:''}
-      <div class="ri-info">${ico('user','ico-xs')} ${esc(b.user)}${b.lab?' · <strong>'+b.lab+'</strong>':''} · ${dur}${b.notes?' · <em>'+b.notes+'</em>':''}</div>
+      <div class="ri-info">${ico('user','ico-xs')} ${esc(b.user)}${b.lab?' · <strong>'+esc(b.lab)+'</strong>':''} · ${dur}${b.notes?' · <em>'+esc(b.notes)+'</em>':''}</div>
     </div>`;
   }).join('');
 }
@@ -1507,9 +1765,11 @@ function getDuration(b){
   const start=new Date(b.startDate+'T'+pad(b.startHour||0)+':00');
   const end=new Date(b.endDate+'T'+pad(b.endHour||0)+':00');
   const h=Math.round((end-start)/3600000);
-  if(h<=0)return'';
+  if(!isFinite(h)||h<=0)return'';
   const d=Math.floor(h/24);const hr=h%24;
-  return(d>0?d+'d ':'')+( hr>0?hr+'h':'');
+  // O .trim() tira o espaço que sobrava em durações redondas: dois dias
+  // exatos saíam como "2d " com espaço no fim.
+  return((d>0?d+'d ':'')+(hr>0?hr+'h':'')).trim();
 }
 
 // ═══════════════════════════════════
@@ -1554,7 +1814,7 @@ function renderUpcoming(){
         ${b.readType?`<span class="badge badge-exp">${esc(b.readType)}</span>`:''}
         ${b.roomLightOff?'<span class="badge" style="background:#2a2a3a;color:#c8c8f0">'+ico('moon','ico-xs')+' Sala escura</span>':''}
       </div>
-      <div class="ri-info">${ico('user','ico-xs')} ${esc(b.user)}${b.lab?' · <strong>'+b.lab+'</strong>':''} · ${getDuration(b)}${b.phone?' · '+ico('phone','ico-xs')+b.phone:''}</div>
+      <div class="ri-info">${ico('user','ico-xs')} ${esc(b.user)}${b.lab?' · <strong>'+esc(b.lab)+'</strong>':''} · ${getDuration(b)}</div>
     </div>`).join('');
 }
 
@@ -1585,6 +1845,8 @@ async function setUsageLimit(){
 // ADMIN
 // ═══════════════════════════════════
 function renderAdmin(){
+  renderAdminLiberacao();
+  renderCardTelefones();
   renderAdminUsers();
   renderAdminPending();
   renderAdminLimits();
@@ -1604,10 +1866,10 @@ function renderAdminPending(){
   el.innerHTML=pending.map(b=>`
     <div style="background:var(--red-light);border:.5px solid var(--red);border-radius:var(--radius-sm);padding:10px 12px;margin-bottom:8px">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
-        <span style="font-size:12px;font-weight:600">${ico('clock','ico-xs')} ${esc(b.user)}${b.lab?' ('+b.lab+')':''}</span>
+        <span style="font-size:12px;font-weight:600">${ico('clock','ico-xs')} ${esc(b.user)}${b.lab?' ('+esc(b.lab)+')':''}</span>
         <span style="font-size:11px;color:var(--text2);margin-left:auto">${fmtBR(b.startDate)} ${pad(b.startHour||0)}h → ${fmtBR(b.endDate)} ${pad(b.endHour||0)}h · ${getDuration(b)}</span>
       </div>
-      ${b.readType?`<div style="font-size:11px;color:var(--text2);margin-bottom:6px">${esc(b.readType)}${b.plate?' · '+b.plate:''}</div>`:''}
+      ${b.readType?`<div style="font-size:11px;color:var(--text2);margin-bottom:6px">${esc(b.readType)}${b.plate?' · '+esc(b.plate):''}</div>`:''}
       <div style="display:flex;gap:6px">
         <button class="btn btn-sm btn-primary" onclick="approvePending('${b.id}')">${ico('check','ico-xs')} Aprovar</button>
         <button class="btn btn-sm btn-danger" onclick="rejectPending('${b.id}','${jsq(b.user)}')">${ico('x','ico-xs')} Recusar</button>
@@ -1619,6 +1881,12 @@ function renderAdminLimits(){
   const el=document.getElementById('admin-limits-list');
   if(!el)return;
   const month=currentMonth();
+  const cab=document.getElementById('limites-mes');
+  if(cab) cab.textContent=new Date().toLocaleString('pt-BR',{month:'long',year:'numeric'});
+  const exp=document.getElementById('limites-explica');
+  if(exp) exp.textContent=`Limite padrão: ${DEFAULT_LIMIT}h/mês. As horas são somadas das `
+    +'próprias reservas, então cancelar uma reserva devolve as horas sozinho. '
+    +'Clique em "Ajustar" para definir um limite individual.';
   const sorted=[...users].sort((a,b)=>a.name.localeCompare(b.name,'pt'));
   if(!sorted.length){el.innerHTML='<div class="empty-state">Nenhum usuário cadastrado.</div>';return;}
   el.innerHTML=sorted.map(u=>{
@@ -1629,14 +1897,14 @@ function renderAdminLimits(){
     const bc=status==='danger'?'var(--red)':status==='warn'?'var(--amber)':'var(--purple)';
     return`<div style="padding:8px 0;border-bottom:.5px solid var(--border)">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
-        <span style="font-size:13px;font-weight:500;flex:1">${esc(u.name)}${u.lab?' <span style="font-size:11px;color:var(--text2)">('+u.lab+')</span>':''}</span>
+        <span style="font-size:13px;font-weight:500;flex:1">${esc(u.name)}${u.lab?' <span style="font-size:11px;color:var(--text2)">('+esc(u.lab)+')</span>':''}</span>
         <span style="font-size:12px;color:${bc};font-weight:600">${used.toFixed(1)}h / ${limit}h</span>
         <button class="btn btn-sm" style="font-size:11px;padding:3px 8px" onclick="setUserLimit('${u.id}','${jsq(u.name)}')">${ico('sliders','ico-xs')} Ajustar</button>
       </div>
       <div style="background:var(--bg3);border-radius:3px;height:6px;overflow:hidden">
         <div style="width:${pct}%;height:100%;background:${bc};border-radius:3px;transition:width .3s"></div>
       </div>
-      ${status==='danger'?`<div style="font-size:11px;color:var(--red);margin-top:3px">'+ico('warn','ico-xs')+' Limite atingido este mês</div>`:''}
+      ${status==='danger'?`<div style="font-size:11px;color:var(--red);margin-top:3px">${ico('warn','ico-xs')} Limite atingido este mês</div>`:''}
     </div>`;
   }).join('');
 }
@@ -1646,9 +1914,10 @@ function renderAdminUsers(){
   if(!users.length){el.innerHTML='<div class="empty-state">Nenhum usuário cadastrado.</div>';return;}
   el.innerHTML=[...users].sort((a,b)=>a.name.localeCompare(b.name,'pt')).map(u=>`
     <div class="user-row">
-      <div class="avatar${u.isAdmin?' admin':''}">${initials(u.name)}</div>
-      <span class="uname">${esc(u.name)}${u.lab?' <span style="font-size:11px;color:var(--text2)">('+u.lab+')</span>':''} <span style="font-size:11px;color:var(--text3)">${u.email||''}</span></span>
+      <div class="avatar${u.isAdmin?' admin':''}">${esc(initials(u.name))}</div>
+      <span class="uname">${esc(u.name)}${u.lab?' <span style="font-size:11px;color:var(--text2)">('+esc(u.lab)+')</span>':''} <span style="font-size:11px;color:var(--text3)">${esc(u.email||'')}</span></span>
       ${u.isAdmin?'<span class="admin-tag">Admin</span>':''}
+      ${estaLiberado(u)?'':'<span class="admin-tag" style="background:var(--amber-light);color:var(--amber)">Aguardando</span>'}
       <button class="btn btn-sm" onclick="editUser('${u.id}')">Editar</button>
       <button class="btn btn-sm" onclick="toggleAdmin('${u.id}',${!u.isAdmin})">${u.isAdmin?'- Admin':'+ Admin'}</button>
       ${u.id!==currentUser.id?`<button class="btn btn-sm btn-danger" onclick="revokeAccess('${u.id}','${jsq(u.name)}')">Revogar</button>`:''}
@@ -1678,7 +1947,7 @@ function renderAdminBk(){
         ${b.bookingType==='manutencao'?'<span class="badge badge-manut">'+ico('wrench','ico-xs')+'</span>':'<span class="badge badge-exp">'+ico('flask','ico-xs')+'</span>'}
         <span style="font-size:12px;font-weight:600;margin-left:auto">${fmtBR(b.startDate)} ${pad(b.startHour||0)}h</span>
       </div>
-      <div class="ri-info">${ico('user','ico-xs')} ${esc(b.user)}${b.lab?' · '+b.lab:''} · ${getDuration(b)}</div>
+      <div class="ri-info">${ico('user','ico-xs')} ${esc(b.user)}${b.lab?' · '+esc(b.lab):''} · ${getDuration(b)}</div>
     </div>`).join('');
 }
 
@@ -1696,7 +1965,7 @@ async function saveUserEdits(){
   const lab=document.getElementById('eu-lab').value.trim();
   const isExternal=document.getElementById('eu-type').value==='externo';
   try{await db.collection('users').doc(uid).update({lab:lab||null,isExternal});document.getElementById('edit-user-modal').style.display='none';}
-  catch(err){showEl('eu-error',`<div class="alert alert-danger">Erro: ${err.message}</div>`);}
+  catch(err){showEl('eu-error',`<div class="alert alert-danger">Erro: ${esc(errMsg(err))}</div>`);}
 }
 async function toggleAdmin(uid,val){
   if(!confirm(`${val?'Tornar':'Remover'} admin?`))return;
@@ -1711,22 +1980,200 @@ async function revokeAccess(uid,name){
 }
 
 // ═══════════════════════════════════
+// LIBERAÇÃO DE ACESSO
+// ═══════════════════════════════════
+// Quem tem e-mail fora dos domínios liberados fica aqui até um gestor
+// aprovar. Antes disso não enxerga reserva nenhuma — e quem garante isso
+// são as regras do Firestore, não esta tela.
+const aguardandoLiberacao = () => users.filter(u=>!estaLiberado(u));
+
+function renderAdminLiberacao(){
+  const el=document.getElementById('admin-liberacao-list');
+  if(!el) return;
+  const fila=aguardandoLiberacao().sort((a,b)=>String(a.createdAt||'').localeCompare(String(b.createdAt||'')));
+  const cnt=document.getElementById('liberacao-count');
+  if(cnt) cnt.textContent=fila.length?`${fila.length} aguardando`:'nenhuma';
+  const card=document.getElementById('card-liberacao');
+  // O card só aparece quando há alguém esperando: num laboratório onde
+  // todo mundo é da USP, ele nunca incomoda.
+  if(card) card.style.display=fila.length?'block':'none';
+  if(!fila.length){ el.innerHTML=''; return; }
+  // Botão de mutirão: no dia em que esta trava entra no ar, todo mundo
+  // que já usava o sistema com e-mail de fora cai na fila de uma vez.
+  // Liberar um por um seria trabalho à toa, e deixar a fila crescendo
+  // levaria o gestor a aprovar no automático — que é pior que não ter fila.
+  const antigos=fila.filter(u=>u.createdAt);
+  const mutirao = antigos.length>2
+    ? `<div style="margin-bottom:10px;padding-bottom:10px;border-bottom:.5px solid var(--border)">
+         <button class="btn btn-sm" onclick="liberarTodosAntigos()">
+           ${ico('check','ico-xs')} Liberar de uma vez os ${antigos.length} cadastros que já existiam
+         </button>
+         <div style="font-size:11px;color:var(--text2);margin-top:5px">
+           Use só na primeira vez, logo depois de ativar a liberação de acesso.
+           Depois disso, aprove um a um.
+         </div>
+       </div>` : '';
+  el.innerHTML=mutirao+fila.map(u=>`
+    <div class="pending-item">
+      <div style="flex:1;min-width:0">
+        <div style="font-size:13px;font-weight:600">${esc(u.name)}</div>
+        <div style="font-size:11px;color:var(--text2);overflow:hidden;text-overflow:ellipsis">
+          ${esc(u.email||'')}${u.lab?' · '+esc(u.lab):''}
+          ${u.createdAt?' · pediu em '+fmtBR(String(u.createdAt).slice(0,10)):''}
+        </div>
+      </div>
+      <button class="btn btn-sm btn-primary" onclick="liberarAcesso('${jsq(u.id)}')">${ico('check','ico-xs')} Liberar</button>
+      <button class="btn btn-sm btn-danger" onclick="revokeAccess('${jsq(u.id)}','${jsq(u.name)}')">${ico('x','ico-xs')} Recusar</button>
+    </div>`).join('');
+}
+
+// Libera em lote os cadastros que já existiam. Existe para o dia da
+// virada e para mais nada: a confirmação lista os nomes, porque aprovar
+// gente sem olhar é exatamente o que esta trava quer evitar.
+async function liberarTodosAntigos(){
+  if(!currentUser?.isAdmin) return;
+  const fila=aguardandoLiberacao().filter(u=>u.createdAt);
+  if(!fila.length) return;
+  const nomes=fila.map(u=>`  · ${u.name} (${u.email||'sem e-mail'})`).join('\n');
+  if(!confirm(`Liberar o acesso destas ${fila.length} pessoas?\n\n${nomes}\n\n`
+    +'Confira a lista: quem não for do laboratório não deveria estar aqui.')) return;
+  let ok=0, erros=0;
+  for(let i=0;i<fila.length;i+=400){
+    const lote=db.batch();
+    fila.slice(i,i+400).forEach(u=>lote.update(db.collection('users').doc(u.id),{
+      aprovado:true, aprovadoPor:currentUser.name, aprovadoEm:new Date().toISOString()
+    }));
+    try{ await withTimeout(lote.commit(),30000,'liberar os acessos');
+         ok+=Math.min(400,fila.length-i); }
+    catch(err){ erros++; console.error('liberação em lote:',err); }
+  }
+  toast(erros?`${ok} liberados, ${erros} lote(s) falharam`:`${ok} acessos liberados`,
+        erros?'warn':'check');
+}
+
+async function liberarAcesso(uid){
+  if(!currentUser?.isAdmin) return;
+  const u=users.find(x=>x.id===uid);
+  if(!u) return;
+  if(!confirm(`Liberar o acesso de ${u.name} (${u.email||'sem e-mail'})?\n\n`
+    +'A partir daí essa pessoa enxerga a agenda e pode fazer reservas.')) return;
+  try{
+    await withTimeout(db.collection('users').doc(uid).update({
+      aprovado:true, aprovadoPor:currentUser.name, aprovadoEm:new Date().toISOString()
+    }),10000,'liberar o acesso');
+    toast(`${u.name} liberado`,'check');
+  }catch(err){ alert('Erro: '+errMsg(err)); }
+}
+
+// ═══════════════════════════════════
+// ARQUIVAMENTO DE RESERVAS ANTIGAS
+// ═══════════════════════════════════
+// Guardar para sempre quem usou o quê, com que amostra e em que horário
+// não ajuda ninguém e aumenta o estrago de qualquer vazamento. O CSV sai
+// antes de apagar, então o histórico não se perde — só sai do banco.
+// O campo de telefone saiu do formulário, mas o que já foi gravado
+// continua no banco até alguém apagar. Guardar um dado que o sistema nem
+// coleta mais é só risco sem contrapartida.
+function renderCardTelefones(){
+  const card=document.getElementById('card-telefones');
+  if(!card) return;
+  const comTelefone=bookings.filter(b=>b.phone);
+  card.style.display=comTelefone.length?'block':'none';
+  const q=document.getElementById('tel-quantos');
+  if(q) q.textContent=String(comTelefone.length);
+}
+
+async function limparTelefones(){
+  if(!currentUser?.isAdmin) return;
+  const saida=document.getElementById('tel-resultado');
+  const alvo=bookings.filter(b=>b.phone);
+  if(!alvo.length) return;
+  if(!confirm(`Apagar o telefone de ${alvo.length} reserva(s)?\n\n`
+    +'O resto de cada reserva continua como está. Não dá para desfazer.')) return;
+  let ok=0, erros=0;
+  for(let i=0;i<alvo.length;i+=400){
+    const lote=db.batch();
+    alvo.slice(i,i+400).forEach(b=>lote.update(db.collection('bookings').doc(b.id),{
+      phone: firebase.firestore.FieldValue.delete()
+    }));
+    try{ await withTimeout(lote.commit(),30000,'apagar os telefones');
+         ok+=Math.min(400,alvo.length-i); }
+    catch(err){ erros++; console.error('limpeza de telefones:',err); }
+  }
+  saida.innerHTML=erros
+    ? `<div class="alert alert-danger">${ok} apagados, mas ${erros} lote(s) falharam.</div>`
+    : `<div class="alert alert-success">${ok} telefone(s) apagados.</div>`;
+}
+
+async function arquivarAntigas(){
+  if(!currentUser?.isAdmin) return;
+  const saida=document.getElementById('arq-resultado');
+  const diz=(cls,msg)=>{ saida.innerHTML=`<div class="alert ${cls}">${msg}</div>`; };
+  const meses=parseInt(document.getElementById('arq-meses').value,10)||24;
+  const corte=new Date(); corte.setMonth(corte.getMonth()-meses);
+  const limite=fmtDate(corte);
+  const antigas=bookings.filter(b=>String(b.endDate||b.startDate||'')<limite);
+  if(!antigas.length) return diz('alert-info',`Nenhuma reserva encerrada antes de ${fmtBR(limite)}.`);
+
+  if(!confirm(`${antigas.length} reserva(s) terminaram antes de ${fmtBR(limite)}.\n\n`
+    +'O CSV será baixado primeiro e em seguida elas serão apagadas do banco.\n\n'
+    +'Confira que o download terminou antes de confirmar a exclusão na próxima pergunta.')) return;
+
+  // Primeiro o CSV, depois a exclusão — nessa ordem, sempre.
+  const linhas=[['Equipamento','Data inicio','Hora inicio','Data fim','Hora fim','Duracao',
+                 'Tipo','Usuario','Laboratorio','Tipo de leitura','Placa',
+                 'Amostra','Observacoes']];
+  antigas.forEach(b=>{
+    const e=eqInfo(b.equipment||'varioskan');
+    linhas.push([e.name,fmtBR(b.startDate),pad(b.startHour||0)+'h',fmtBR(b.endDate),
+      pad(b.endHour||0)+'h',getDuration(b),
+      b.bookingType==='manutencao'?'Manutencao':'Experimento',
+      b.user||'',b.lab||'',b.readType||'',b.plate||'',b.protein||'',b.notes||'']);
+  });
+  baixarCSV(linhas,`arquivo_reservas_ate_${limite}.csv`);
+
+  if(!confirm(`O CSV com ${antigas.length} reserva(s) foi baixado?\n\n`
+    +'Só confirme se o arquivo estiver salvo. A exclusão não pode ser desfeita.')) {
+    return diz('alert-warn','Exclusão cancelada. O CSV baixado continua válido.');
+  }
+
+  diz('alert-info',`Apagando ${antigas.length}...`);
+  let apagadas=0, erros=0;
+  for(let i=0;i<antigas.length;i+=400){
+    const lote=db.batch();
+    antigas.slice(i,i+400).forEach(b=>lote.delete(db.collection('bookings').doc(b.id)));
+    try{ await withTimeout(lote.commit(),30000,'apagar as reservas antigas');
+         apagadas+=Math.min(400,antigas.length-i); }
+    catch(err){ erros++; console.error('arquivamento:',err); }
+  }
+  if(erros) diz('alert-danger',`${apagadas} apagadas, mas ${erros} lote(s) falharam.`);
+  else diz('alert-success',`${apagadas} reserva(s) arquivadas e removidas do banco.`);
+}
+
+// ═══════════════════════════════════
 // CSV
 // ═══════════════════════════════════
 function exportCSV(){
-  const rows=[['Equipamento','Data início','Hora início','Data fim','Hora fim','Duração','Tipo','Usuário','Laboratório','Telefone','Tipo de leitura','Placa','Proteína/Amostra','Luz UV desligada','Luz da sala desligada','Observações']];
+  const rows=[['Equipamento','Data início','Hora início','Data fim','Hora fim','Duração','Tipo','Usuário','Laboratório','Tipo de leitura','Placa','Proteína/Amostra','Luz UV desligada','Luz da sala desligada','Observações']];
   [...bookings].sort((a,b)=>a.startDate.localeCompare(b.startDate)).forEach(b=>{
     const e=eqInfo(b.equipment||'varioskan');
-    rows.push([e.name,fmtBR(b.startDate),pad(b.startHour||0)+'h',fmtBR(b.endDate),pad(b.endHour||0)+'h',getDuration(b),b.bookingType==='manutencao'?'Manutenção':'Experimento',b.user||'',b.lab||'',b.phone||'',b.readType||'',b.plate||'',b.protein||'',b.uvOff===true?'Sim':(b.uvOff===false?'Não':''),b.roomLightOff?'Sim':'',b.notes||'']);
+    rows.push([e.name,fmtBR(b.startDate),pad(b.startHour||0)+'h',fmtBR(b.endDate),pad(b.endHour||0)+'h',getDuration(b),b.bookingType==='manutencao'?'Manutenção':'Experimento',b.user||'',b.lab||'',b.readType||'',b.plate||'',b.protein||'',b.uvOff===true?'Sim':(b.uvOff===false?'Não':''),b.roomLightOff?'Sim':'',b.notes||'']);
   });
-  const csv='\uFEFF'+rows.map(r=>r.map(c=>{
+  baixarCSV(rows,`varioskan_reservas_${fmtDate(new Date())}.csv`);
+}
+
+// A apóstrofe à frente de =, +, - e @ impede que a planilha leia um nome
+// como fórmula, que é por onde passa a injeção em CSV. O BOM faz o Excel
+// brasileiro abrir em UTF-8.
+function baixarCSV(linhas,nomeArquivo){
+  const csv='\uFEFF'+linhas.map(r=>r.map(c=>{
     let v=String(c==null?'':c);
-    if(/^[=+\-@\t\r]/.test(v)) v="'"+v;   // Excel trataria como fórmula
+    if(/^[=+\-@\t\r]/.test(v)) v="'"+v;
     return '"'+v.replace(/"/g,'""')+'"';
   }).join(',')).join('\r\n');
   const a=document.createElement('a');
   a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
-  a.download=`varioskan_reservas_${fmtDate(new Date())}.csv`;a.click();
+  a.download=nomeArquivo;a.click();
 }
 
 // ═══════════════════════════════════
