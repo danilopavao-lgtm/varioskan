@@ -236,18 +236,88 @@ O que exige editar o `index.html` (procure pelo nome com Ctrl+F):
 node testes.js
 ```
 
-São 95 testes e levam menos de um segundo. Se aparecer um ✗, **não suba o
-arquivo**: o site vai para o ar com o defeito.
+São 131 testes e levam menos de um segundo. Não precisa instalar nada nem
+ter internet. Se aparecer um ✗, **não suba o arquivo**: o site vai para o
+ar com o defeito.
 
 Eles não são decorativos. Para ver que funcionam, estrague alguma coisa de
 propósito — troque o `if(newStart<bEnd&&newEnd>bStart)` de `checkConflict`
 por `if(newStart<=bEnd&&newEnd>=bStart)` — e cinco testes falham na hora.
 
+### E, se mexer na aparência, rode também os testes de tela
+
+```bash
+npm install playwright     # só na primeira vez
+node testes-tela.js
+```
+
+São 65 testes que abrem um navegador de verdade e medem o que foi
+desenhado: se a reserva está pintada nas horas certas, se o rótulo cabe na
+célula, se a reserva pendente não ficou igual à confirmada, se nada vaza da
+borda com fonte 25% maior, se o texto continua legível no modo escuro.
+
+Vale a pena entender por que existem separados. Os defeitos mais caros
+deste tipo de sistema não são erros de conta — são erros de desenho, e
+nenhum teste de lógica os pega. No sistema do LBEA a reserva **pendente
+ficou idêntica à confirmada por meses**, porque a regra de CSS dela tinha o
+mesmo peso da regra geral e numa edição qualquer foi parar antes dela. A
+lógica estava certa o tempo todo; a tela é que mentia. Só um teste que mede
+a cor desenhada pega isso.
+
+O `testes.js` roda em qualquer máquina com Node e sem instalar nada, o que
+importa para quem assumir o sistema. O `testes-tela.js` precisa de
+navegador, e é opcional se você só mexeu em texto.
+
 ---
 
 ## O que mudou nesta revisão (dezembro de 2026)
 
-Uma auditoria do código encontrou o seguinte, agora corrigido:
+**Agenda: reservar um dia e meio de uma vez**
+
+- O arrasto na grade de horas **atravessa a meia-noite**. Antes ele era
+  abortado quando o ponteiro saía do dia em que tinha começado, e uma
+  reserva de um dia e meio exigia marcar o dia inteiro, salvar, e marcar a
+  metade do dia seguinte em outra reserva. Agora é só arrastar de segunda
+  às 08h até terça às 20h, de uma vez.
+- Durante o arrasto, as horas que já têm reserva aparecem **em vermelho**
+  dentro da seleção. Dá para ver antes de soltar o botão que aquele trecho
+  não vai passar, em vez de descobrir no erro ao salvar.
+- Clicar na célula das **23h** abria o formulário com fim às 00:00 do
+  *mesmo* dia, e salvar recusava com "fim deve ser após o início" — logo
+  depois de a pessoa ter clicado numa célula livre. A hora seguinte às 23h
+  agora é 00h do dia seguinte, como sempre deveria ter sido.
+- Uma reserva que atravessa a meia-noite agora é desenhada como **uma
+  faixa contínua**, e o rótulo de cada coluna diz o horário daquele dia:
+  "08h →" na segunda, "→ 20h" na terça. Antes a segunda dizia "08–00h",
+  que sugeria que a reserva acabava à meia-noite.
+
+**Agenda: visão geral da semana**
+
+- A aba Agenda ganhou um alternador com duas visões. **Horas · um
+  equipamento** é a grade de sempre, para marcar horário. **Semana ·
+  todos** põe os cinco equipamentos em linha e os sete dias em coluna,
+  para ver de relance o que está ocupado sem trocar de equipamento cinco
+  vezes. É a mesma visão que o sistema do LBEA usa mais.
+- Clicar no nome do equipamento na visão geral abre a grade de horas dele.
+  Clicar numa célula vazia abre uma reserva já naquele dia e naquele
+  equipamento.
+- Em celular a célula vira um ponto com o número de reservas do dia, em
+  vez de um nome cortado no meio — "Dan…" não identifica ninguém.
+
+**Aparência**
+
+- A cor da reserva deixou de ser um bloco posicionado em pixels sobre a
+  grade e passou a tingir cada célula. Some de uma vez o desalinho quando
+  a linha muda de altura (fonte maior, tela estreita), a sobreposição de
+  duas reservas no mesmo horário, e a constante `28px` repetida no CSS e
+  no JavaScript.
+- Reserva **aguardando aprovação** agora é hachurada, não só avermelhada.
+- O cabeçalho e a coluna das horas ficam **fixos** ao rolar.
+- Fim de semana sombreado e marca da hora atual na coluna de hoje.
+- **Modo escuro:** o texto roxo sobre fundo roxo-claro estava quase
+  invisível — o cabeçalho do dia de hoje, o quadro de regras, os selos.
+  Era um defeito antigo, de antes desta revisão. A cor de texto virou um
+  token próprio, que clareia no escuro.
 
 **Segurança**
 
@@ -305,7 +375,12 @@ Uma auditoria do código encontrou o seguinte, agora corrigido:
   redesenha a cada mudança no banco. Agora registra uma vez só.
 - A agenda varria todas as reservas de todos os tempos, 24 vezes por dia
   da semana. Agora recorta antes a semana visível.
-- O sistema não tinha nenhum teste. Agora tem 76.
+- Os campos de hora do formulário só eram preenchidos no fim da
+  inicialização. Aberto antes disso, o formulário vinha com a hora em
+  branco — atribuir valor a um `<select>` vazio não faz nada, e não
+  reclama. Agora quem precisa das opções as pede.
+- O sistema não tinha nenhum teste. Agora tem **131 de lógica e 65 de
+  tela**.
 
 ---
 

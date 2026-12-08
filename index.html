@@ -26,6 +26,12 @@
 <style>
 :root{
   --purple:#6C3FC5;--purple-dark:#4B2A8C;--purple-light:#EDE8F9;
+  /* Roxo de TEXTO sobre fundo roxo-claro. É um token separado de
+     --purple-dark porque no modo escuro os dois precisam ir para lados
+     opostos: o fundo roxo-claro vira escuro, então o texto tem de
+     clarear, enquanto --purple-dark continua sendo fundo de botão com
+     letra branca por cima. */
+  --purple-ink:#4B2A8C;
   --teal:#0E9E8E;--teal-light:#E0F5F3;
   --amber:#BA7517;--amber-light:#FAEEDA;
   --red:#E24B4A;--red-light:#FCEBEB;
@@ -47,6 +53,7 @@
   --border:rgba(255,255,255,.12);--border2:rgba(255,255,255,.22);
   --text:#f0efe9;--text2:#c0bfb8;--text3:#96958e;
   --purple-light:#2a1f4a;--amber-light:#3a2406;--red-light:#3a0c0c;
+  --purple-ink:#C6B3F2;
 }}
 *{box-sizing:border-box;margin:0;padding:0}
 .icon-sprite{position:absolute;width:0;height:0;overflow:hidden}
@@ -74,7 +81,7 @@ button,.btn,.period-pill,.type-btn,.nav-tab,.tg-cell,.eq-sel-btn{touch-action:ma
 .logo-box{width:30px;height:30px;border-radius:8px;background:var(--purple);display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:800;flex-shrink:0}
 .topbar-logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px}
 .topbar-user{display:flex;align-items:center;gap:8px;padding:5px 10px;border:.5px solid var(--border2);border-radius:20px;cursor:pointer;font-size:13px;background:var(--bg2)}
-.avatar{width:24px;height:24px;border-radius:50%;background:var(--purple-light);color:var(--purple-dark);font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.avatar{width:24px;height:24px;border-radius:50%;background:var(--purple-light);color:var(--purple-ink);font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .avatar.admin{background:var(--amber-light);color:var(--amber)}
 .nav-tabs{background:var(--bg);border-bottom:.5px solid var(--border);display:flex;padding:0 20px;overflow-x:auto;scrollbar-width:none}
 .nav-tabs::-webkit-scrollbar{display:none}
@@ -119,24 +126,148 @@ input[readonly]{background:var(--bg3);-webkit-text-fill-color:var(--text2);curso
 select option{background:var(--bg2);color:var(--text)}
 textarea{resize:vertical;min-height:60px}
 
-/* Timeline grid */
-.timeline-wrap{overflow-x:auto;margin-bottom:16px}
-.timeline-grid{display:grid;border:.5px solid var(--border);border-radius:var(--radius);overflow:hidden;min-width:700px}
-.tg-header{background:var(--bg2);border-bottom:.5px solid var(--border);display:flex;align-items:center}
-.tg-time-col{width:72px;flex-shrink:0;font-size:11px;font-weight:600;color:var(--text2);padding:6px 8px;text-align:right}
-.tg-day-header{flex:1;text-align:center;padding:6px 4px;font-size:11px;font-weight:600;color:var(--text2);border-left:.5px solid var(--border);cursor:pointer;transition:background .1s}
-.tg-day-header:hover{background:var(--purple-light);color:var(--purple-dark)}
-.tg-day-header.today-col{background:var(--purple-light);color:var(--purple-dark)}
+/* ── Grade de horas: 7 dias em coluna, 24 horas em linha ──────
+   O cabeçalho e a coluna das horas ficam fixos enquanto se rola, porque
+   24 linhas não cabem na tela e sem isso a pessoa perde a referência de
+   que dia e que hora está olhando. */
+.timeline-wrap{overflow:auto;max-height:min(70vh,660px);margin-bottom:16px;
+  border:.5px solid var(--border);border-radius:var(--radius);
+  overscroll-behavior:contain}
+.timeline-grid{display:grid;overflow:hidden;min-width:700px}
+.tg-header{background:var(--bg2);border-bottom:.5px solid var(--border);
+  display:flex;align-items:center;position:sticky;top:0;z-index:5}
+.tg-time-col{width:72px;flex-shrink:0;font-size:11px;font-weight:600;color:var(--text2);
+  padding:6px 8px;text-align:right;position:sticky;left:0;background:var(--bg2);z-index:1}
+.tg-day-header{flex:1;text-align:center;padding:6px 4px;font-size:11px;font-weight:600;
+  color:var(--text2);border-left:.5px solid var(--border);cursor:pointer;transition:background .1s}
+.tg-day-header:hover{background:var(--purple-light);color:var(--purple-ink)}
+.tg-day-header.fds{color:var(--text3)}
+.tg-day-header.today-col{background:var(--purple-light);color:var(--purple-ink)}
 .tg-row{display:flex;align-items:stretch;border-top:.5px solid var(--border);min-height:28px}
-.tg-row:hover{background:rgba(108,63,197,.03)}
-.tg-hour-label{width:72px;flex-shrink:0;font-size:11px;color:var(--text3);padding:4px 8px;text-align:right;display:flex;align-items:center;justify-content:flex-end;border-right:.5px solid var(--border)}
-.tg-cell{flex:1;border-left:.5px solid var(--border);cursor:pointer;transition:background .1s;position:relative;min-height:28px;padding:2px 3px}
-.tg-cell:hover{background:rgba(108,63,197,.06)}
-.tg-cell.occupied{cursor:pointer}
-.tg-booking{font-size:10px;padding:2px 4px;border-radius:3px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
-.bk-exp{background:var(--purple-light);color:var(--purple-dark)}
-.bk-manut{background:var(--amber-light);color:var(--amber)}
-.bk-pending{background:var(--red-light);color:var(--red);border:1px dashed var(--red)}
+.tg-hour-label{width:72px;flex-shrink:0;font-size:11px;color:var(--text3);padding:4px 8px;
+  text-align:right;display:flex;align-items:center;justify-content:flex-end;
+  border-right:.5px solid var(--border);position:sticky;left:0;background:var(--bg);z-index:2}
+.tg-cell{flex:1;border-left:.5px solid var(--border);cursor:pointer;position:relative;
+  min-height:28px;padding:1px 3px;display:flex;flex-direction:column;
+  justify-content:center;overflow:hidden}
+.tg-cell.fds{background:var(--bg3)}
+.tg-cell:not(.occupied):hover{background:var(--purple-light)}
+
+/* Seleção do arrasto. Vermelho onde já tem reserva: o arrasto continua,
+   mas dá para ver antes de soltar que aquele trecho não vai passar. */
+.tg-cell.tg-sel{background:color-mix(in srgb,var(--purple) 22%,transparent)}
+.tg-cell.tg-sel-conflito{background:color-mix(in srgb,var(--red) 30%,transparent)}
+
+/* ── Reserva na grade ──────────────────────────────────────────
+   Cada hora ocupada pinta a sua própria célula. A barra lateral e as
+   bordas de início e fim são box-shadow para dentro, não border: borda de
+   verdade entraria na largura da célula, e as colunas das linhas com
+   reserva ficariam alguns pixels fora de alinho com as linhas vazias. */
+.tg-cell.occupied{background:color-mix(in srgb,var(--ev-cor) 15%,transparent);
+  box-shadow:inset 3px 0 0 var(--ev-cor)}
+.tg-cell.bk-exp{--ev-cor:var(--purple)}
+.tg-cell.bk-manut{--ev-cor:var(--amber)}
+.tg-cell.bk-pending{--ev-cor:var(--red)}
+.tg-cell.occupied.tg-ini{box-shadow:inset 3px 0 0 var(--ev-cor),inset 0 1px 0 var(--ev-cor)}
+.tg-cell.occupied.tg-fim{box-shadow:inset 3px 0 0 var(--ev-cor),inset 0 -1px 0 var(--ev-cor)}
+.tg-cell.occupied.tg-ini.tg-fim{box-shadow:inset 3px 0 0 var(--ev-cor),
+  inset 0 1px 0 var(--ev-cor),inset 0 -1px 0 var(--ev-cor)}
+
+/* Não confirmada: hachurada em vez de lisa. É listra, e não borda
+   tracejada, pelo mesmo motivo acima — não mexe no tamanho da célula.
+
+   O seletor repete .occupied de propósito. Escrito só como
+   .tg-cell.bk-pending ele teria o MESMO peso da regra de cima e só
+   valeria por estar depois dela no arquivo; com .occupied no meio ele
+   pesa mais e ganha onde quer que esteja. É essa a diferença que faltou
+   no LBEA: lá a regra da reserva pendente tinha o mesmo peso da geral,
+   numa edição qualquer foi parar antes dela, e pendente e confirmada
+   ficaram idênticas na tela por meses sem ninguém notar. Quem garante
+   que isso não se repete aqui é o testes-tela.js, que mede a cor
+   desenhada — ler o CSS não teria pego aquele defeito. */
+.tg-cell.occupied.bk-pending{background:repeating-linear-gradient(135deg,
+  color-mix(in srgb,var(--red) 24%,transparent) 0 5px,
+  color-mix(in srgb,var(--red) 7%,transparent) 5px 10px)}
+
+/* Marca da hora atual, na coluna de hoje */
+.tg-cell.tg-agora::after{content:'';position:absolute;left:0;right:0;top:0;
+  height:2px;background:var(--red);z-index:3;pointer-events:none}
+
+.tg-rotulo{font-size:10px;line-height:1.25;color:var(--text);cursor:pointer;overflow:hidden}
+.tg-rotulo strong{font-weight:600;display:block;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tg-faixa{display:block;opacity:.65;font-size:9.5px;white-space:nowrap}
+
+/* ── Alternador de visão ──────────────────────────────────────── */
+.vis-switch{display:inline-flex;gap:2px;padding:2px;margin-bottom:12px;
+  background:var(--bg3);border-radius:var(--radius-sm)}
+.vis-btn{font-size:12px;font-weight:600;color:var(--text2);padding:6px 11px;
+  border-radius:6px;cursor:pointer;white-space:nowrap;display:flex;align-items:center;gap:5px}
+.vis-btn.active{background:var(--bg);color:var(--purple-ink);box-shadow:var(--shadow-sm)}
+
+/* ── Visão geral: equipamentos nas linhas, dias nas colunas ────
+   Vinda do sistema do LBEA, onde é a visão mais usada. A coluna dos nomes
+   fica fixa à esquerda para o nome não sumir ao rolar na horizontal. */
+/* As linhas da grade são o fundo aparecendo pelo vão de 1px entre as
+   células. Com --border, que é 10% de preto, o vão sumia entre duas
+   células brancas e as linhas de equipamento pareciam fundidas numa só;
+   --border2, 18%, separa sem pesar. */
+.grade-eq{overflow:auto;margin-bottom:10px;border:.5px solid var(--border2);
+  border-radius:var(--radius);background:var(--border2);overscroll-behavior:contain;
+  display:flex;flex-direction:column;gap:1px}
+.ge-linha{display:grid;gap:1px;background:var(--border2);min-width:640px}
+.ge-cab{position:sticky;top:0;z-index:3}
+.ge-cab .ge-cel,.ge-cab .ge-nome{background:var(--bg2);font-size:11px;font-weight:600;
+  color:var(--text2);text-transform:uppercase;letter-spacing:.4px;
+  padding:7px 4px;text-align:center;min-height:0;display:block}
+.ge-cab .ge-cel.hoje{color:var(--purple-ink)}
+/* O nome encosta no topo da linha, e não no meio dela: as reservas do dia
+   começam no topo da célula, e com o nome centralizado uma linha alta
+   (muitas reservas num dia) deixava o nome na altura do terceiro chip,
+   parecendo pertencer à linha de baixo. */
+.ge-nome{background:var(--bg);padding:8px 9px;font-size:12px;font-weight:500;
+  display:flex;align-items:flex-start;gap:6px;position:sticky;left:0;z-index:2;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.ge-nome:hover{background:var(--bg2);color:var(--purple-ink)}
+.ge-nome .ge-ponto{width:7px;height:7px;border-radius:2px;flex:none;
+  background:var(--ge-cor);margin-top:4px}
+.ge-nome .ge-rot{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ge-cel{background:var(--bg);padding:3px;min-height:40px;cursor:pointer;
+  display:flex;flex-direction:column;gap:2px;overflow:hidden}
+.ge-cel:hover{background:var(--bg2)}
+.ge-cel.hoje{background:var(--purple-light)}
+.ge-cel.fds{background:var(--bg3)}
+/* Equipamento sem nenhuma reserva na semana: só o nome esmaece, e esmaece
+   pela COR do texto, não por opacity. Com opacity o fundo da grade
+   atravessava o branco da célula e a linha ficava cinza, parecendo
+   desativada em vez de apenas livre. */
+.ge-vazio .ge-nome{color:var(--text3);font-weight:400}
+.ge-vazio .ge-ponto{opacity:.45}
+
+.ge-chip{font-size:10.5px;line-height:1.5;padding:0 4px 0 5px;border-radius:2px;
+  color:var(--text);border-left:3px solid var(--ev-cor,var(--text3));
+  background:color-mix(in srgb,var(--ev-cor,var(--text3)) 14%,transparent);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ge-chip.pend{border-left-style:dashed}
+.ge-chip.manut{font-style:italic}
+.ge-mais{font-size:9.5px;color:var(--text3);padding-left:5px}
+
+/* Tela estreita: o primeiro nome não cabe em ~45px, então a célula vira
+   indicador de ocupação — um ponto, e o número quando há mais de uma.
+   Um toque abre o dia naquele equipamento e mostra quem é. */
+.ge-marca{display:flex;align-items:center;justify-content:center;gap:4px;
+  height:100%;min-height:32px;font-size:11px;font-weight:600;color:var(--text)}
+.ge-marca .ge-bolha{width:9px;height:9px;border-radius:50%;
+  background:var(--ev-cor,var(--text3))}
+.ge-marca.pend .ge-bolha{background:transparent;
+  border:2px solid var(--ev-cor,var(--text3))}
+
+.ge-legenda{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px;
+  font-size:11px;color:var(--text2)}
+.ge-legenda span{display:flex;align-items:center;gap:5px}
+.ge-legenda i{width:9px;height:9px;border-radius:2px;background:var(--ev-cor);
+  display:inline-block;flex:none}
+.ge-legenda i.vazia{background:transparent;border:1.5px dashed var(--ev-cor)}
 
 /* Nav week */
 .week-nav{display:flex;align-items:center;gap:10px;margin-bottom:14px}
@@ -148,7 +279,7 @@ textarea{resize:vertical;min-height:60px}
 .ri-top{display:flex;align-items:center;gap:8px;margin-bottom:5px;flex-wrap:wrap}
 .ri-info{font-size:12px;color:var(--text2)}
 .badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:500}
-.badge-exp{background:var(--purple-light);color:var(--purple-dark)}
+.badge-exp{background:var(--purple-light);color:var(--purple-ink)}
 .badge-manut{background:var(--amber-light);color:var(--amber)}
 
 /* Usage bar */
@@ -160,7 +291,7 @@ textarea{resize:vertical;min-height:60px}
 .alert{padding:8px 12px;border-radius:var(--radius-sm);font-size:12px;line-height:1.5;margin-bottom:8px}
 .alert-danger{background:var(--red-light);color:var(--red);border:.5px solid var(--red)}
 .alert-warn{background:var(--amber-light);color:var(--amber);border:.5px solid var(--amber)}
-.alert-info{background:var(--purple-light);color:var(--purple-dark);border:.5px solid var(--purple)}
+.alert-info{background:var(--purple-light);color:var(--purple-ink);border:.5px solid var(--purple)}
 
 /* Overlay / Modal */
 .overlay{position:fixed;inset:0;background:rgba(0,0,0,.32);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
@@ -187,7 +318,7 @@ textarea{resize:vertical;min-height:60px}
   text-align:center;background:transparent;color:var(--text2);display:flex;align-items:center;justify-content:center;gap:6px;min-height:36px;
   transition:background var(--dur-fast) ease,color var(--dur-fast) ease,box-shadow var(--dur-fast) ease}
 .type-btn:hover{color:var(--text)}
-.type-btn.sel-exp{background:var(--bg);color:var(--purple-dark);box-shadow:var(--shadow-sm);font-weight:600}
+.type-btn.sel-exp{background:var(--bg);color:var(--purple-ink);box-shadow:var(--shadow-sm);font-weight:600}
 .type-btn.sel-manut{background:var(--bg);color:var(--amber);box-shadow:var(--shadow-sm);font-weight:600}
 
 /* User row */
@@ -203,7 +334,7 @@ textarea{resize:vertical;min-height:60px}
 .eq-sel-btn.sel{color:#fff;border-color:transparent}
 
 /* Info box */
-.info-box{background:var(--purple-light);border:.5px solid var(--purple);border-radius:var(--radius-sm);padding:10px 12px;font-size:12px;color:var(--purple-dark);line-height:1.6;margin-bottom:12px}
+.info-box{background:var(--purple-light);border:.5px solid var(--purple);border-radius:var(--radius-sm);padding:10px 12px;font-size:12px;color:var(--purple-ink);line-height:1.6;margin-bottom:12px}
 .warn-box{background:var(--amber-light);border:.5px solid var(--amber);border-radius:var(--radius-sm);padding:10px 12px;font-size:12px;color:var(--amber);line-height:1.6;margin-bottom:12px}
 
 @media(max-width:640px){
@@ -228,7 +359,8 @@ textarea{resize:vertical;min-height:60px}
   /* Agenda: coluna de horas estreita e blocos legíveis */
   .tg-hour-label,.tg-time-col{width:46px;font-size:10px;padding:2px 4px}
   .tg-day-header{font-size:10px;padding:5px 2px}
-  .tg-booking-block{font-size:9px!important}
+  .tg-rotulo{font-size:9px}
+  .tg-faixa{font-size:8.5px}
   .week-nav{flex-wrap:wrap;gap:var(--sp2)}
   .week-nav h2{flex-basis:100%;order:-1;text-align:center;font-size:var(--fs-footnote)}
   .week-nav .btn{flex:1;justify-content:center}
@@ -241,10 +373,6 @@ textarea{resize:vertical;min-height:60px}
   .reserva-item{padding:10px}
   .user-row{padding:8px}
   .user-row .btn-sm{flex:1;justify-content:center}
-}
-@media(max-width:400px){
-  .badge{font-size:10px;padding:2px 6px}
-  .tg-hour-label,.tg-time-col{width:40px}
 }
 /* Respeita fontes grandes do sistema sem quebrar layout */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -361,6 +489,16 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 
     <!-- AGENDA (Timeline) -->
     <div class="panel active" id="panel-timeline">
+      <!-- Duas maneiras de olhar a mesma semana: a grade de horas de um
+           equipamento, para marcar e ver horário; e a visão geral, com os
+           cinco equipamentos em linha, para saber de relance o que está
+           ocupado sem trocar de equipamento cinco vezes. -->
+      <div class="vis-switch">
+        <div class="vis-btn active" data-vis="horas" onclick="setVisao('horas')">
+          <svg class="ico ico-sm"><use href="#i-calendar"/></svg> Horas · um equipamento</div>
+        <div class="vis-btn" data-vis="geral" onclick="setVisao('geral')">
+          <svg class="ico ico-sm"><use href="#i-grid"/></svg> Semana · todos</div>
+      </div>
       <div class="eq-selector" id="eq-selector"></div>
       <div class="info-box" id="rules-box">
         ${ico('info','ico-sm')} <strong>Regras:</strong> Confirme a lista antes de reservar. Não reserve o mesmo horário que outra pessoa. Não reservar por mais de 2 dias seguidos sem autorização prévia. Curvas &gt;48h: iniciar na sexta e ler no final de semana.
@@ -372,9 +510,11 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
         <button class="btn btn-sm" onclick="changeWeek(1)">Próxima semana ›</button>
         <button class="btn btn-primary btn-sm" onclick="openNew(null,null)">+ Reservar</button>
       </div>
-      <div class="timeline-wrap">
+      <div class="timeline-wrap" id="wrap-horas">
         <div class="timeline-grid" id="timeline-grid"></div>
       </div>
+      <div class="grade-eq" id="grade-eq" hidden></div>
+      <div class="ge-legenda" id="ge-legenda" hidden></div>
     </div>
 
     <!-- RESERVAS -->
@@ -1042,12 +1182,24 @@ function startApp(){
   if(currentUser.isAdmin)document.getElementById('admin-tab').style.display='block';
   if(!_listenersOn){ _listenersOn=true; listenBookings();listenUsers();listenUsage();listenUserLimits(); }
   renderTimeline();populateFilters();
-  // Pre-fill hour selects
-  const hs=Array.from({length:24},(_,i)=>`<option value="${i}">${pad(i)}:00</option>`).join('');
-  document.getElementById('bk-start-hour').innerHTML=hs;
-  document.getElementById('bk-end-hour').innerHTML=hs;
+  prepararHoras();
   document.getElementById('bk-start-hour').value=8;
   document.getElementById('bk-end-hour').value=12;
+}
+
+// Preenche as 24 opções dos campos de hora.
+//
+// Isto ficava solto no fim do showApp, e aí abrir o formulário antes de o
+// showApp terminar deixava os dois campos SEM opção nenhuma: atribuir
+// .value a um select vazio não faz nada, em silêncio, e o formulário
+// abria com a hora em branco. Hoje quem precisa das opções chama esta
+// função, que é idempotente — não depende mais da ordem de inicialização.
+function prepararHoras(){
+  const hs=Array.from({length:24},(_,i)=>`<option value="${i}">${pad(i)}:00</option>`).join('');
+  ['bk-start-hour','bk-end-hour'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el && el.options.length!==24) el.innerHTML=hs;
+  });
 }
 
 // ═══════════════════════════════════
@@ -1251,7 +1403,35 @@ function selectEq(id){
   renderTimeline();
 }
 
+// Visão da aba Agenda: 'horas' (um equipamento, 24h × 7 dias) ou
+// 'geral' (todos os equipamentos em linha, 7 dias em coluna).
+let calVisao='horas';
+
+function setVisao(v){
+  calVisao=v;
+  document.querySelectorAll('.vis-btn').forEach(b=>
+    b.classList.toggle('active', b.dataset.vis===v));
+  renderTimeline();
+}
+
+// Roteador. Todas as chamadas antigas (e o listener do banco) continuam
+// chamando renderTimeline, e é ele que decide o que desenhar.
 function renderTimeline(){
+  const geral=calVisao==='geral';
+  const mostra=(id,v)=>{const el=document.getElementById(id); if(el) el.hidden=!v;};
+  mostra('wrap-horas',!geral);
+  mostra('grade-eq',geral);
+  mostra('ge-legenda',geral);
+  // O seletor de equipamento e o quadro de regras são de um equipamento
+  // só; na visão geral não têm o que dizer.
+  const sel=document.getElementById('eq-selector');
+  const rb=document.getElementById('rules-box');
+  if(sel) sel.style.display=geral?'none':'';
+  if(rb) rb.style.display=geral?'none':'';
+  return geral ? renderSemanaGeral() : renderGradeHoras();
+}
+
+function renderGradeHoras(){
   renderEqSelector();
   const todayStr=fmtDate(new Date());
   const days=Array.from({length:7},(_,i)=>{
@@ -1266,7 +1446,8 @@ function renderTimeline(){
   days.forEach(d=>{
     const ds=fmtDate(d);
     const isToday=ds===todayStr;
-    html+=`<div class="tg-day-header${isToday?' today-col':''}" onclick="openNew('${ds}',null)">${DAYS_PT[d.getDay()]}<br><span style="font-size:12px;font-weight:700">${d.getDate()}/${d.getMonth()+1}</span></div>`;
+    const fds=[0,6].includes(d.getDay());
+    html+=`<div class="tg-day-header${isToday?' today-col':''}${fds?' fds':''}" onclick="openNew('${ds}',null)">${DAYS_PT[d.getDay()]}<br><span style="font-size:12px;font-weight:700">${d.getDate()}/${d.getMonth()+1}</span></div>`;
   });
   html+='</div>';
 
@@ -1297,43 +1478,80 @@ function renderTimeline(){
     });
   });
 
-  // Build grid row by row
+  // A hora em que estamos, para a marca de "agora" na coluna de hoje
+  const horaAgora=new Date().getHours();
+
+  // Desenha linha por linha.
+  //
+  // A cor da reserva não é mais um bloco posicionado em pixels sobre a
+  // grade: cada hora ocupada pinta a sua própria célula, e o rótulo aparece
+  // só na primeira hora do dia. Trocar pixels por células resolve três
+  // coisas de uma vez — a reserva não desalinha quando a linha muda de
+  // altura (fonte maior, tela estreita), duas reservas sobrepostas não se
+  // escondem uma atrás da outra, e nada aqui depende de a linha ter
+  // exatamente 28px, que era uma constante repetida no CSS e no JS.
   for(let h=0;h<24;h++){
     html+=`<div class="tg-row"><div class="tg-hour-label">${pad(h)}h</div>`;
     days.forEach(d=>{
       const ds=fmtDate(d);
-      const bksAtHour=dayBookings[ds].filter(x=>x.hours.includes(h));
-      const isFirstHour=bksAtHour.filter(x=>x.startH===h);
-      const isCovered=bksAtHour.length>0;
+      const aqui=dayBookings[ds].filter(x=>x.hours.includes(h));
+      const ocupada=aqui.length>0;
+      const fds=[0,6].includes(d.getDay());
+      const agora=ds===todayStr&&h===horaAgora;
 
-      let cellContent='';
-      // Only render booking label at the FIRST hour of the block
-      isFirstHour.forEach(({b,startH,endH})=>{
-        const span=endH-startH;
-        const cls=b.pending?'bk-pending':b.bookingType==='manutencao'?'bk-manut':'bk-exp';
-        const label=b.bookingType==='manutencao'
-          ?`${ico('wrench','ico-xs')} ${esc(b.user.split(' ')[0])}`
-          :`${b.pending?ico('clock','ico-xs')+' ':''}${b.roomLightOff?ico('moon','ico-xs')+' ':''}${esc(b.user.split(' ')[0])}${b.lab?` (${esc(b.lab)})`:''}`;
-        const heightPx=span*28; // 28px per row
-        cellContent+=`<div class="tg-booking-block ${cls}" 
-          style="height:${heightPx}px;position:absolute;top:0;left:0;right:0;z-index:2;padding:3px 5px;overflow:hidden;border-radius:3px;cursor:pointer;line-height:1.3;font-size:10px"
-          onclick="event.stopPropagation();openEdit('${b.id}')"
-          title="${esc(b.user)}${b.lab?' · '+esc(b.lab):''} · ${getDuration(b)}${b.roomLightOff?' · LUZ DA SALA DESLIGADA':''}">
-          <strong>${label}</strong>
-          ${span>1?`<br><span style="opacity:.7">${pad(startH)}h–${pad(endH)}h</span>`:''}
-        </div>`;
+      // Classe de cor: a primeira reserva da célula manda na cor de fundo.
+      let corCls='';
+      if(ocupada){
+        const b0=aqui[0].b;
+        corCls=b0.pending?' bk-pending':b0.bookingType==='manutencao'?' bk-manut':' bk-exp';
+      }
+
+      // Onde a faixa colorida abre e fecha a borda: só onde a reserva
+      // realmente começa e termina, não na virada do dia. Assim uma reserva
+      // que atravessa a meia-noite aparece como uma faixa contínua.
+      let bordas='';
+      if(ocupada){
+        const b0=aqui[0].b;
+        const ant=h===0?{date:somaDiasStr(ds,-1),hour:23}:{date:ds,hour:h-1};
+        const prox=proximaHora(ds,h);
+        if(!coversHour(b0,ant.date,ant.hour)) bordas+=' tg-ini';
+        if(!coversHour(b0,prox.date,prox.hour)) bordas+=' tg-fim';
+      }
+
+      // Rótulo na primeira hora que a reserva ocupa NESTE dia — não só na
+      // primeira hora da reserva. Sem isso, uma reserva que começa na
+      // segunda e vai até terça apareceria sem nome na coluna de terça.
+      let conteudo='';
+      aqui.filter(x=>x.startH===h).forEach(({b,startH,endH})=>{
+        const vemDeAntes=coversHour(b,somaDiasStr(ds,-1),23);
+        const segueDepois=coversHour(b,somaDiasStr(ds,1),0);
+        const nome=esc(String(b.user||'').split(' ')[0]);
+        const marca=b.bookingType==='manutencao'?ico('wrench','ico-xs')+' '
+                  :(b.pending?ico('clock','ico-xs')+' ':'')
+                   +(b.roomLightOff?ico('moon','ico-xs')+' ':'');
+        // O horário escrito no rótulo é o do DIA que está sendo olhado, não
+        // o da reserva inteira. Numa reserva de um dia e meio, a coluna de
+        // segunda diz "08h →" e a de terça "→ 20h": lendo a coluna, a
+        // pessoa vê onde aquele pedaço começa e onde termina, e a seta diz
+        // que ele continua. Antes isto escrevia "08–00h↓", que dava a
+        // entender que a reserva acabava à meia-noite.
+        const texto = vemDeAntes && segueDepois ? 'dia todo'
+                    : vemDeAntes ? `→ ${pad(endH)}h`
+                    : segueDepois ? `${pad(startH)}h →`
+                    : endH-startH>1 ? `${pad(startH)}–${pad(endH)}h`
+                    : '';
+        const faixa = texto ? `<span class="tg-faixa">${texto}</span>` : '';
+        conteudo+=`<div class="tg-rotulo" onclick="event.stopPropagation();openEdit('${jsq(b.id)}')"`
+          +` title="${esc(b.user)}${b.lab?' · '+esc(b.lab):''} · ${esc(getDuration(b))}`
+          +`${b.roomLightOff?' · LUZ DA SALA DESLIGADA':''}">`
+          +`<strong>${marca}${nome}${b.lab?` (${esc(b.lab)})`:''}</strong>${faixa}</div>`;
       });
 
-      // Only show empty cell if not covered, or if covered but not first hour (block handles it)
-      const posRel=isCovered?'position:relative;':'';
-      html+=`<div class="tg-cell${isCovered?' occupied':''}" 
-        style="${posRel}min-height:28px"
-        data-date="${ds}" data-hour="${h}" onmousedown="startDrag('${ds}',${h},event)"
-        onmouseenter="moveDrag('${ds}',${h})"
-        onmouseup="endDrag('${ds}',${h})"
-        onclick="${!isCovered?`openNew('${ds}',${h})`:''}">
-        ${cellContent}
-      </div>`;
+      html+=`<div class="tg-cell${ocupada?' occupied':''}${corCls}${bordas}`
+        +`${fds?' fds':''}${agora?' tg-agora':''}"`
+        +` data-date="${ds}" data-hour="${h}" onmousedown="startDrag('${ds}',${h},event)"`
+        +` onmouseenter="moveDrag('${ds}',${h})" onmouseup="endDrag()"`
+        +`${ocupada?'':` onclick="openNew('${ds}',${h})"`}>${conteudo}</div>`;
     });
     html+='</div>';
   }
@@ -1351,58 +1569,173 @@ function renderTimeline(){
   }
 }
 
-// ── Drag to select multiple hours ──
+// ═══════════════════════════════════
+// VISÃO GERAL DA SEMANA
+// equipamentos nas linhas, dias nas colunas
+// ═══════════════════════════════════
+
+// Largura a partir da qual o primeiro nome cabe na célula. Abaixo disso a
+// célula vira indicador de ocupação, em vez de truncar o nome e mostrar
+// "Dan…" — que não identifica ninguém.
+function telaEstreita(){ return window.innerWidth < 620; }
+
+const primeiroNome = u => String(u||'').trim().split(/\s+/)[0] || '—';
+
+// Classe de cor do chip, pela mesma regra da grade de horas
+const classeGe = b => b.pending ? 'pend'
+  : (b.bookingType==='manutencao' ? 'manut' : '');
+const corDoTipo = b => b.pending ? 'var(--red)'
+  : (b.bookingType==='manutencao' ? 'var(--amber)' : 'var(--purple)');
+
+function renderSemanaGeral(){
+  const todayStr=fmtDate(new Date());
+  const days=Array.from({length:7},(_,i)=>{
+    const d=new Date(weekStart);d.setDate(d.getDate()+i);return d;
+  });
+  const ws=days[0],we=days[6];
+  document.getElementById('week-title').textContent=
+    `${ws.getDate()} ${MONTHS_SHORT[ws.getMonth()]} – ${we.getDate()} ${MONTHS_SHORT[we.getMonth()]} ${we.getFullYear()}`;
+
+  const estreito=telaEstreita();
+  const colunas=`grid-template-columns:${estreito?'96px':'168px'} repeat(7,minmax(0,1fr))`;
+
+  // Mesmo recorte da grade de horas: só as reservas que tocam esta semana.
+  // Sem ele, desenhar a visão geral varreria todas as reservas de todos os
+  // tempos 35 vezes (5 equipamentos × 7 dias) a cada mudança no banco.
+  const semIni=fmtDate(days[0]), semFim=fmtDate(days[6]);
+  const daSemana=bookings.filter(b=>
+    String(b.startDate||'')<=semFim && String(b.endDate||'')>=semIni);
+
+  let html=`<div class="ge-linha ge-cab" style="${colunas}"><div class="ge-nome"></div>`
+    +days.map(d=>{
+        const ds=fmtDate(d);
+        return `<div class="ge-cel${ds===todayStr?' hoje':''}" style="cursor:default">`
+          +`${DAYS_PT[d.getDay()]} ${d.getDate()}</div>`;
+      }).join('')+'</div>';
+
+  EQUIPMENTS.forEach(e=>{
+    let celulas='', naLinha=0;
+    days.forEach(d=>{
+      const ds=fmtDate(d);
+      const bks=daSemana.filter(b=>ocupaNoDia(b,e.id,ds));
+      naLinha+=bks.length;
+      celulas+=celulaGeral(bks,e,ds,todayStr,d.getDay(),estreito);
+    });
+    html+=`<div class="ge-linha${naLinha?'':' ge-vazio'}" style="${colunas}">`
+      +`<div class="ge-nome" style="--ge-cor:${e.color}" title="${esc(e.name)} — clique para abrir a grade de horas"`
+      +` onclick="abrirHorasDe('${jsq(e.id)}')">`
+      // O nome vai num span próprio: text-overflow não corta texto solto
+      // dentro de um flex container, e em tela estreita "T. Eppendorf" saía
+      // pela borda sem reticência nenhuma.
+      +`<span class="ge-ponto"></span><span class="ge-rot">${esc(e.short)}</span>`
+      +`</div>${celulas}</div>`;
+  });
+
+  const grade=document.getElementById('grade-eq');
+  if(grade) grade.innerHTML=html;
+
+  const leg=document.getElementById('ge-legenda');
+  if(leg) leg.innerHTML=
+     `<span style="--ev-cor:var(--purple)"><i></i>Experimento</span>`
+    +`<span style="--ev-cor:var(--amber)"><i></i>Manutenção</span>`
+    +`<span style="--ev-cor:var(--red)"><i class="vazia"></i>Aguardando aprovação</span>`
+    +`<span style="color:var(--text3)">Clique no nome do equipamento para ver a grade de horas dele.</span>`;
+}
+
+function celulaGeral(bks,e,ds,todayStr,diaSemana,estreito){
+  const fds=[0,6].includes(diaSemana);
+  const cls='ge-cel'+(ds===todayStr?' hoje':'')+(fds?' fds':'');
+  const abrir=`onclick="openNew('${ds}',null,null,null,'${jsq(e.id)}')"`;
+  if(!bks.length) return `<div class="${cls}" ${abrir} title="Livre — clique para reservar"></div>`;
+
+  if(estreito){
+    const b0=bks[0];
+    return `<div class="${cls}" ${abrir}><div class="ge-marca ${classeGe(b0)}"`
+      +` style="--ev-cor:${corDoTipo(b0)}"><span class="ge-bolha"></span>`
+      +`${bks.length>1?bks.length:''}</div></div>`;
+  }
+
+  const chips=bks.slice(0,3).map(b=>
+    `<div class="ge-chip ${classeGe(b)}" style="--ev-cor:${corDoTipo(b)}"`
+    +` title="${esc(b.user)}${b.lab?' · '+esc(b.lab):''} · ${esc(getDuration(b))}"`
+    +` onclick="event.stopPropagation();openEdit('${jsq(b.id)}')">`
+    +`${b.bookingType==='manutencao'?ico('wrench','ico-xs')+' ':''}${esc(primeiroNome(b.user))}</div>`
+  ).join('');
+  const resto=bks.length>3?`<div class="ge-mais">+${bks.length-3}</div>`:'';
+  return `<div class="${cls}" ${abrir}>${chips}${resto}</div>`;
+}
+
+// Clicar no nome do equipamento leva à grade de horas dele
+function abrirHorasDe(id){
+  currentEq=id;
+  setVisao('horas');
+}
+
+// A visão geral muda de forma conforme a largura (nome ou bolinha), então
+// precisa ser redesenhada ao girar o aparelho ou redimensionar a janela.
+let _tmrLargura=null;
+window.addEventListener('resize',()=>{
+  if(calVisao!=='geral')return;
+  clearTimeout(_tmrLargura);
+  _tmrLargura=setTimeout(renderTimeline,150);
+});
+
+// ── Arrastar para selecionar várias horas ──
+//
+// O arrasto não está mais preso a um dia. As duas pontas são instantes, e
+// tudo que está entre elas no tempo entra na seleção — inclusive quando a
+// mão sai do fim de segunda e entra no começo de terça. É assim que se
+// marca um dia e meio de uma vez, sem fazer duas reservas emendadas.
 function startDrag(ds,h,e){
-  // Drag só com mouse; em touch o clique simples já abre o modal
+  // Arrasto só com mouse; em touch o clique simples já abre o modal
   if(window.matchMedia('(pointer: coarse)').matches)return;
   const cell=e.currentTarget;
   if(cell.classList.contains('occupied'))return;
-  dragState={startDate:ds,startHour:h,endHour:h,active:true};
+  dragState={startDate:ds,startHour:h,endDate:ds,endHour:h,active:true};
   highlightDrag();
 }
 
 function moveDrag(ds,h){
   if(!dragState||!dragState.active)return;
-  // Only drag within same day
-  if(ds!==dragState.startDate)return;
+  dragState.endDate=ds;
   dragState.endHour=h;
   highlightDrag();
 }
 
-function endDrag(ds,h){
+function endDrag(){
   if(!dragState||!dragState.active)return;
+  const f=faixaDoArrasto(dragState.startDate,dragState.startHour,
+                         dragState.endDate,dragState.endHour);
   dragState.active=false;
-  const startH=Math.min(dragState.startHour,dragState.endHour);
-  const endH=Math.max(dragState.startHour,dragState.endHour)+1;
   clearDragHighlight();
   dragState=null;
-  // Open new booking with pre-filled times
-  if(endH-startH>=1){
-    openNew(ds,startH,endH);
-  }
+  openNew(f.startDate,f.startHour,f.endHour,f.endDate);
 }
 
+// Pinta a seleção. As células já ocupadas que caírem dentro dela ficam
+// vermelhas: o arrasto continua, mas a pessoa vê antes de soltar que ali
+// tem reserva de outro e que o salvamento vai recusar.
 function highlightDrag(){
   if(!dragState)return;
-  clearDragHighlight();
-  const minH=Math.min(dragState.startHour,dragState.endHour);
-  const maxH=Math.max(dragState.startHour,dragState.endHour);
+  const a=chaveInstante(dragState.startDate,dragState.startHour);
+  const b=chaveInstante(dragState.endDate,dragState.endHour);
+  const ini=a<=b?a:b, fim=a<=b?b:a;
   document.querySelectorAll('.tg-cell').forEach(cell=>{
-    const ds=cell.dataset.date;
-    const h=parseInt(cell.dataset.hour);
-    if(ds===dragState.startDate&&h>=minH&&h<=maxH){
-      cell.style.background='rgba(108,63,197,.2)';
-    }
+    const k=chaveInstante(cell.dataset.date,parseInt(cell.dataset.hour));
+    const dentro=k>=ini&&k<=fim;
+    cell.classList.toggle('tg-sel',dentro&&!cell.classList.contains('occupied'));
+    cell.classList.toggle('tg-sel-conflito',dentro&&cell.classList.contains('occupied'));
   });
 }
 
 function clearDragHighlight(){
   document.querySelectorAll('.tg-cell').forEach(cell=>{
-    cell.style.background='';
+    cell.classList.remove('tg-sel','tg-sel-conflito');
   });
 }
 
-// Global mouseup to cancel drag if released outside grid
+// Soltar o botão fora da grade cancela o arrasto em vez de abrir o modal
+// com uma faixa que a pessoa não terminou de escolher.
 document.addEventListener('mouseup',()=>{
   if(dragState&&dragState.active){
     dragState.active=false;
@@ -1436,13 +1769,57 @@ function coversHour(b,dateStr,hour){
   return cell>=inicioDaReserva(b)&&cell<fimDaReserva(b);
 }
 
+// A reserva toca este dia? Serve à visão de semana, que pergunta por dia
+// inteiro e não por hora.
+function ocupaNoDia(b,eqId,ds){
+  if((b.equipment||'varioskan')!==eqId) return false;
+  // Começa antes de o dia acabar e termina depois de o dia começar.
+  return inicioDaReserva(b) < chaveInstante(ds,24)
+      && fimDaReserva(b)    > chaveInstante(ds,0);
+}
+
+// Soma dias a uma data em texto "2026-12-08", devolvendo texto.
+// Passa por Date ao meio-dia de propósito: à meia-noite, em fuso com
+// horário de verão, somar 24h pode cair no mesmo dia ou pular um.
+function somaDiasStr(ds,n){
+  const d=new Date(ds+'T12:00:00');
+  d.setDate(d.getDate()+n);
+  return fmtDate(d);
+}
+
+// A hora seguinte a esta, atravessando a meia-noite.
+//
+// As horas gravadas vão de 0 a 23, e o fim da reserva é exclusivo. Então o
+// fim de quem ocupa a última hora do dia é 00h do dia SEGUINTE — não "24h"
+// deste dia, que não existe no formulário. Era aqui que clicar na célula
+// das 23h dava "fim deve ser após o início": o fim virava 00h do mesmo dia.
+function proximaHora(ds,h){
+  return h>=23 ? {date:somaDiasStr(ds,1), hour:0} : {date:ds, hour:h+1};
+}
+
+// Converte um arrasto em início e fim de reserva.
+//
+// Os dois pontos vêm na ordem em que a mão passou por eles, que pode ser de
+// baixo para cima e da direita para a esquerda; aqui eles são ordenados no
+// tempo. A célula onde o arrasto terminou é ocupada por inteiro, por isso o
+// fim é a hora seguinte a ela — e é isso que permite um dia e meio contínuo:
+// nada no cálculo exige que as duas pontas estejam no mesmo dia.
+function faixaDoArrasto(d1,h1,d2,h2){
+  const antes = chaveInstante(d1,h1) <= chaveInstante(d2,h2);
+  const ini = antes ? {date:d1,hour:h1} : {date:d2,hour:h2};
+  const ult = antes ? {date:d2,hour:h2} : {date:d1,hour:h1};
+  const fim = proximaHora(ult.date,ult.hour);
+  return {startDate:ini.date, startHour:ini.hour, endDate:fim.date, endHour:fim.hour};
+}
+
 // ═══════════════════════════════════
 // BOOKING MODAL
 // ═══════════════════════════════════
-function openNew(date,hour,endHour){
+function openNew(date,hour,endHour,endDate,eqId){
   editingId=null;bookingType='experimento';
+  prepararHoras();
   document.getElementById('modal-title').textContent='Nova reserva';
-  populateBkEquipment(currentEq);
+  populateBkEquipment(eqId||currentEq);
   const uvCb=document.getElementById('bk-uv-off'); if(uvCb) uvCb.checked=false;
   const rlCb=document.getElementById('bk-room-light-off'); if(rlCb) rlCb.checked=false;
   document.getElementById('del-btn').style.display='none';
@@ -1453,11 +1830,16 @@ function openNew(date,hour,endHour){
   document.getElementById('bk-plate').value='';
   document.getElementById('bk-lab').value=currentUser.lab||'';
   const d=date||fmtDate(new Date());
+  // Fim da reserva, em ordem de preferência: o que o arrasto escolheu; a
+  // hora seguinte à célula clicada — que pode ser 00h do dia SEGUINTE, e
+  // era aí que clicar nas 23h produzia uma reserva que o salvamento
+  // recusava; ou o padrão 08h–12h quando se abre pelo botão Reservar.
+  const fim = (endHour!=null) ? {date:endDate||d, hour:endHour}
+            : (hour!=null ? proximaHora(d,hour) : {date:d, hour:12});
   document.getElementById('bk-start-date').value=d;
-  document.getElementById('bk-end-date').value=d;
+  document.getElementById('bk-end-date').value=fim.date;
   document.getElementById('bk-start-hour').value=hour!=null?hour:8;
-  // If dragged, use endHour; if clicked single cell, use hour+1
-  document.getElementById('bk-end-hour').value=endHour!=null?endHour:(hour!=null?(hour+1)%24:12);
+  document.getElementById('bk-end-hour').value=fim.hour;
   setType('experimento');
   populateUserSelect();
   updateDurationLabel();
@@ -1469,6 +1851,7 @@ function openEdit(id){
   if(!b)return;
   if(b.user!==currentUser.name&&!currentUser.isAdmin){alert('Só o dono ou um admin pode editar.');return;}
   editingId=id;bookingType=b.bookingType||'experimento';
+  prepararHoras();
   document.getElementById('modal-title').textContent='Editar reserva';
   populateBkEquipment(b.equipment||'varioskan');
   const uvCb2=document.getElementById('bk-uv-off'); if(uvCb2) uvCb2.checked=!!b.uvOff;
